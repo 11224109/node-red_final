@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="智慧出門隨身管家：整合情境清單、行程、空氣品質與出發時間提醒。" />
+  <title>智慧出門隨身管家</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="hero-date" id="todayLabel"></p>
+      <h1>智慧出門隨身管家</h1>
+      <p class="hero-subtitle">出門前一次想好：帶什麼、穿什麼、幾點出發。</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 今日總覽 -->
+    <section class="card card-wide" aria-labelledby="overviewTitle">
+      <div class="card-heading">
+        <h2 id="overviewTitle">今日總覽</h2>
+        <span class="badge">天氣與空氣整合建議</span>
+      </div>
+
+      <div class="field">
+        <span class="field-label" id="scenarioLabel">今天要去做什麼？</span>
+        <div class="chip-row" id="scenarioChips" role="group" aria-labelledby="scenarioLabel"></div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="field">
+          <label for="citySelect">天氣地點</label>
+          <div class="inline-controls">
+            <select id="citySelect"></select>
+            <button type="button" class="button button-secondary" id="locateButton">自動定位</button>
+          </div>
+          <p class="hint" id="locateStatus">會記住你上次選的縣市。</p>
+        </div>
+
+        <div class="advice-box" aria-live="polite">
+          <h3>今日建議</h3>
+          <p id="overviewAdvice"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 出發提醒 -->
+    <section class="card reminder-card" aria-labelledby="reminderTitle">
+      <div class="card-heading">
+        <h2 id="reminderTitle">出發提醒</h2>
+        <span class="badge" id="reminderBadge">尚無行程</span>
+      </div>
+      <p class="reminder-main" id="reminderMain">新增行程後，這裡會算出最晚出發時間。</p>
+      <p class="reminder-detail" id="reminderDetail">出發時間 = 抵達時間 − 交通時間 − 緩衝時間</p>
+      <p class="countdown" id="countdown" aria-live="polite"></p>
+    </section>
+
+    <!-- 天氣與空氣品質 -->
+    <section class="card" aria-labelledby="airTitle">
+      <div class="card-heading">
+        <h2 id="airTitle">天氣與空氣品質</h2>
+        <span class="badge">API 規劃中</span>
+      </div>
+
+      <div class="weather-note">
+        <h3><span id="weatherCity">臺北市</span>天氣</h3>
+        <p>中央氣象署開放資料（F-C0032-001）尚未串接，目前不顯示假資料。出門前請留意降雨預報，建議備一把傘。</p>
+      </div>
+
+      <div class="aqi-panel">
+        <div class="aqi-heading">
+          <h3>空氣品質 AQI（預覽值）</h3>
+          <p class="aqi-value"><span class="aqi-dot" id="aqiDot"></span><strong id="aqiValue">65</strong><span id="aqiLevel">普通</span></p>
+        </div>
+        <label class="sr-only" for="aqiRange">調整 AQI 預覽值</label>
+        <input type="range" id="aqiRange" min="0" max="300" step="1" value="65" />
+        <div class="range-labels" aria-hidden="true"><span>0 良好</span><span>100</span><span>200</span><span>300</span></div>
+        <p class="aqi-advice" id="aqiAdvice"></p>
+        <p class="hint">正式版規劃串接環境部開放資料（AQX_P_432）；現在先用滑桿預覽分級建議邏輯。</p>
+      </div>
+    </section>
+
+    <!-- 出門清單 -->
+    <section class="card" aria-labelledby="checklistTitle">
+      <div class="card-heading">
+        <h2 id="checklistTitle">出門清單</h2>
+        <span class="badge" id="checklistProgress">0 / 0</span>
+      </div>
+      <div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
+      <ul class="checklist" id="checklist"></ul>
+
+      <form class="inline-form" id="customItemForm">
+        <label class="sr-only" for="customItemInput">新增自訂物品</label>
+        <input id="customItemInput" type="text" maxlength="30" placeholder="新增自訂物品，例如：行動電源" />
+        <button class="button" type="submit">加入</button>
+      </form>
+      <button type="button" class="text-button" id="resetChecklistButton">清除這個情境的勾選</button>
+    </section>
+
+    <!-- 行程管理 -->
+    <section class="card card-wide" aria-labelledby="scheduleTitle">
+      <div class="card-heading">
+        <h2 id="scheduleTitle">我的行程</h2>
+        <span class="badge">存在瀏覽器本地</span>
+      </div>
+
+      <form class="schedule-form" id="scheduleForm">
+        <div class="field field-title">
+          <label for="scheduleTitleInput">行程名稱</label>
+          <input id="scheduleTitleInput" type="text" maxlength="60" placeholder="例如：到學校上課" required />
+        </div>
+        <div class="field">
+          <label for="scheduleDateInput">日期</label>
+          <input id="scheduleDateInput" type="date" required />
+        </div>
+        <div class="field">
+          <label for="arrivalTimeInput">抵達時間</label>
+          <input id="arrivalTimeInput" type="time" required />
+        </div>
+        <div class="field">
+          <label for="travelMinutesInput">交通時間（分鐘）</label>
+          <input id="travelMinutesInput" type="number" min="0" max="600" step="1" value="30" required />
+        </div>
+        <div class="field">
+          <label for="bufferMinutesInput">緩衝時間（分鐘）</label>
+          <input id="bufferMinutesInput" type="number" min="0" max="180" step="1" value="10" required />
+        </div>
+        <div class="field">
+          <label for="transportSelect">交通工具</label>
+          <select id="transportSelect">
+            <option>步行</option>
+            <option>自行車</option>
+            <option selected>公車／捷運</option>
+            <option>機車</option>
+            <option>汽車</option>
+            <option>火車／高鐵</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="locationInput">地點（選填）</label>
+          <input id="locationInput" type="text" maxlength="60" placeholder="例如：學校教室" />
+        </div>
+        <div class="form-actions">
+          <button class="button" type="submit" id="scheduleSubmitButton">新增行程</button>
+          <button class="button button-secondary" type="button" id="cancelEditButton" hidden>取消修改</button>
+        </div>
+      </form>
+
+      <p class="hint">行程只存在這台裝置的瀏覽器 localStorage，不用資料庫；重新整理後還在，換裝置不會同步。</p>
+      <div class="schedule-list" id="scheduleList"></div>
+      <p class="empty-state" id="scheduleEmpty">目前還沒有行程。用上面的表單新增第一筆，管家就會幫你反推出發時間。</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>純前端原型：行程、清單與地點存在瀏覽器本地；氣象署與環境部 API 為規劃中，尚未串接即時資料。</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
