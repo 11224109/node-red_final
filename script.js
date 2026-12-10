@@ -1,471 +1,841 @@
-/* 智慧出門隨身管家 — script.js
-   純前端原型：不使用資料庫，行程、清單勾選與地點存在瀏覽器 localStorage。
-   氣象署 F-C0032-001 與環境部 AQX_P_432 為規劃中，尚未串接即時 API。 */
-"use strict";
+/* 智慧出門隨身管家 — script.js（原本設計風格）
+   純前端原型：行程、天氣地點存在瀏覽器 localStorage，不用資料庫。
+   空氣品質為環境部 AQI 建議邏輯預覽，尚未串接即時 API。 */
+var NOW = 7*60 + 42; /* 示範時間 上午 7:42 */
 
-/* ---------- 基本資料 ---------- */
-const SCENARIOS = {
-  school: {
-    label: "上學",
-    items: ["手機", "錢包／悠遊卡", "鑰匙", "筆電或平板", "充電線", "水壺", "雨傘"],
-    outfit: "穿好走的鞋，帶一件薄外套應付教室冷氣"
-  },
-  work: {
-    label: "上班",
-    items: ["手機", "錢包／悠遊卡", "鑰匙", "識別證", "筆電", "充電線", "雨傘"],
-    outfit: "選俐落好活動的穿搭，包包裡備一件薄外套"
-  },
-  sport: {
-    label: "運動",
-    items: ["運動鞋", "水壺", "毛巾", "換洗衣物", "手機", "鑰匙"],
-    outfit: "穿透氣排汗的衣服，運動後記得補水"
-  },
-  travel: {
-    label: "旅行",
-    items: ["身分證件", "手機", "錢包", "充電器／行動電源", "盥洗用品", "換洗衣物", "雨傘"],
-    outfit: "穿好走的鞋，衣服用洋蔥式穿法應付溫差"
-  },
-  date: {
-    label: "約會",
-    items: ["手機", "錢包", "鑰匙", "面紙", "雨傘", "小禮物（如果有準備）"],
-    outfit: "穿乾淨合身、自己舒服的衣服就好"
-  },
-  gathering: {
-    label: "朋友聚餐",
-    items: ["手機", "錢包／支付工具", "鑰匙", "面紙", "雨傘"],
-    outfit: "輕鬆休閒即可，帶件薄外套應付餐廳冷氣"
-  },
-  shopping: {
-    label: "購物採買",
-    items: ["手機", "錢包／支付工具", "購物袋", "採買清單", "鑰匙"],
-    outfit: "穿好走的鞋，帶大一點的袋子比較方便"
-  },
-  errand: {
-    label: "就醫／辦事",
-    items: ["身分證件", "健保卡", "手機", "錢包", "相關文件", "雨傘"],
-    outfit: "穿方便穿脫的衣服，文件先放進包包同一層"
-  }
+var ICONS = {
+  book:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  briefcase:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>',
+  dumbbell:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>',
+  heart:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3.4 1-4.5 2.5C10.9 4 9.3 3 7.5 3A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></svg>',
+  suitcase:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M3 13h18"/></svg>',
+  cross:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="10"/></svg>',
+  cart:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1.6"/><circle cx="19" cy="21" r="1.6"/><path d="M2.5 3h2l2.6 12.5a2 2 0 0 0 2 1.5h8.7a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>',
+  coffee:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M7 2v2M11 2v2"/></svg>',
+  shirt:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 5.6 16 3a4 4 0 0 1-8 0L3.6 5.6a2 2 0 0 0-1.3 2.4L4 12l3-1v9h10v-9l3 1 1.7-4a2 2 0 0 0-1.3-2.4z"/></svg>',
+  umbrella:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z"/><path d="M12 12v6a3 3 0 0 0 6 0"/></svg>',
+  sun:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>',
+  bell:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+  check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 };
 
-/* 22 縣市與概略座標（供自動定位找最近縣市） */
-const CITIES = [
-  ["臺北市", 25.033, 121.565], ["新北市", 25.012, 121.465],
-  ["桃園市", 24.994, 121.301], ["臺中市", 24.137, 120.687],
-  ["臺南市", 22.999, 120.227], ["高雄市", 22.627, 120.301],
-  ["基隆市", 25.128, 121.742], ["新竹市", 24.814, 120.967],
-  ["嘉義市", 23.480, 120.449], ["新竹縣", 24.839, 121.012],
-  ["苗栗縣", 24.560, 120.821], ["彰化縣", 24.052, 120.516],
-  ["南投縣", 23.961, 120.972], ["雲林縣", 23.709, 120.431],
-  ["嘉義縣", 23.452, 120.255], ["屏東縣", 22.551, 120.549],
-  ["宜蘭縣", 24.702, 121.738], ["花蓮縣", 23.987, 121.601],
-  ["臺東縣", 22.755, 121.144], ["澎湖縣", 23.571, 119.579],
-  ["金門縣", 24.433, 118.318], ["連江縣", 26.160, 119.949]
+var SCENARIOS = [
+  { id:'school', label:'上學', icon:'book', desc:'筆電、課本、學生證一次帶齊',
+    dest:'學校教室', arrive:'09:00', travel:38, mode:'捷運 + 步行',
+    summary:'<b>9 點有課</b>，清單都幫你列好了，<b>8:12 前出門</b>最剛好。',
+    items:[
+      ['手機','出門必備','情境'],['錢包與悠遊卡','搭捷運要用','情境'],['鑰匙','回家開門','情境'],
+      ['筆電與充電器','今天有專題討論','情境'],['課本與筆記本','上午兩堂課','情境'],['學生證','進圖書館要刷卡','情境'],
+      ['折疊傘','備著，臨時下雨不慌','情境'],['水壺','教室飲水機可裝水','情境']
+    ],
+    outfit:[
+      ['shirt','短袖加薄外套','教室冷氣強，外套隨身帶著。'],
+      ['umbrella','折疊傘放書包側袋','拿取方便，臨時下雨不慌。'],
+      ['sun','出門前擦防曬','步行到捷運站約 8 分鐘，出門前先擦好。']
+    ],
+    timeline:[
+      ['07:42','現在','準備出門，清單確認中','next'],
+      ['08:12','出發','捷運 + 步行，約 38 分鐘',''],
+      ['09:00','第一堂課','專題討論，記得帶筆電',''],
+      ['12:10','午餐','與同學約在學餐',''],
+      ['17:30','回家','搭捷運回家','']
+    ]
+  },
+  { id:'work', label:'上班', icon:'briefcase', desc:'識別證、筆電、會議資料',
+    dest:'公司辦公室', arrive:'09:30', travel:25, mode:'開車',
+    summary:'<b>10 點有週會</b>，資料記得帶齊，<b>8:55 前出門</b>即可。',
+    items:[
+      ['手機','出門必備','情境'],['錢包','出門必備','情境'],['鑰匙','回家開門','情境'],
+      ['公司識別證','刷卡進辦公室','情境'],['筆電與充電器','週會要簡報','情境'],['會議資料','已印好放桌上','情境'],
+      ['折疊傘','備著，臨時下雨不慌','情境'],['耳機','通勤聽 podcast','情境']
+    ],
+    outfit:[
+      ['shirt','襯衫加薄西裝外套','週會需要正式一點，辦公室冷氣偏冷。'],
+      ['umbrella','長傘放車上','臨時下雨時比較擋得住。'],
+      ['bell','提早 5 分鐘到會議室','先測試投影設備，避免簡報出狀況。']
+    ],
+    timeline:[
+      ['07:42','現在','準備出門，清單確認中','next'],
+      ['08:55','出發','開車約 25 分鐘，路況順暢',''],
+      ['09:30','抵達公司','先整理週會資料',''],
+      ['10:00','部門週會','報告專題進度',''],
+      ['18:00','下班','開車回家，注意路況','']
+    ]
+  },
+  { id:'sport', label:'運動', icon:'dumbbell', desc:'水壺、毛巾、換洗衣物',
+    dest:'河濱公園', arrive:'08:30', travel:18, mode:'騎機車',
+    summary:'記得補水和熱身，<b>8:02 前出門</b>剛好。',
+    items:[
+      ['手機','出門必備','情境'],['鑰匙','回家開門','情境'],['運動水壺','至少帶 700ml','情境'],
+      ['毛巾','擦汗用','情境'],['換洗衣物','運動後更換','情境'],['耳機','跑步聽音樂','情境'],
+      ['防曬乳','戶外運動記得防曬','情境'],['輕便雨衣','備著，臨時下雨不慌','情境']
+    ],
+    outfit:[
+      ['shirt','透氣短袖加運動褲','選排汗材質，活動起來比較舒服。'],
+      ['sun','帽子加防曬','河濱遮蔽少，帽子和防曬都帶著。'],
+      ['bell','運動前先熱身 10 分鐘','避免拉傷，結束後記得收操。']
+    ],
+    timeline:[
+      ['07:42','現在','準備出門，清單確認中','next'],
+      ['08:02','出發','騎機車約 18 分鐘',''],
+      ['08:30','開始運動','河濱公園，預計 1 小時',''],
+      ['09:45','補充水分','附近便利商店買電解質飲料',''],
+      ['10:30','回家','回家休息、補充水分','']
+    ]
+  },
+  { id:'date', label:'約會', icon:'heart', desc:'穿搭、訂位、提早出門',
+    dest:'信義區餐廳', arrive:'12:00', travel:38, mode:'捷運 + 步行',
+    summary:'餐廳已訂位，建議<b>11:12 前出門</b>，提早到不慌張。',
+    items:[
+      ['手機','出門必備','情境'],['錢包','出門必備','情境'],['鑰匙','回家開門','情境'],
+      ['訂位確認訊息','12 點兩位，已截圖','情境'],['行動電源','拍照打卡不怕沒電','情境'],
+      ['折疊傘','備著，臨時下雨不慌','情境'],['薄外套','餐廳冷氣強','情境'],['小禮物','放在玄關櫃上','情境']
+    ],
+    outfit:[
+      ['shirt','淺色襯衫加長褲','清爽乾淨，拍照也好看。'],
+      ['umbrella','折疊傘放包包','臨時下雨時兩個人共撐剛好。'],
+      ['bell','提早 10 分鐘抵達','先到先等，印象加分。']
+    ],
+    timeline:[
+      ['07:42','現在','慢慢準備，時間很充裕','next'],
+      ['11:12','出發','捷運 + 步行，約 38 分鐘',''],
+      ['12:00','午餐約會','信義區餐廳，已訂位',''],
+      ['14:30','看電影','室內行程，慢慢逛',''],
+      ['17:00','回家','搭捷運回家','']
+    ]
+  },
+  { id:'travel', label:'旅行', icon:'suitcase', desc:'證件、行李、充電器全檢',
+    dest:'台北車站', arrive:'10:20', travel:45, mode:'公車',
+    summary:'今天出發去旅行，火車 <b>10:40 開</b>，<b>9:25 前出門</b>最保險。',
+    items:[
+      ['手機','出門必備','情境'],['錢包與證件','身分證、健保卡','情境'],['鑰匙','確認門窗都鎖好','情境'],
+      ['車票','10:40 自強號','情境'],['行李箱','衣物已打包完成','情境'],['充電器與行動電源','兩天一夜夠用','情境'],
+      ['折疊傘','備著，臨時下雨不慌','情境'],['盥洗用品','牙刷、保養品分裝','情境'],['常備藥','暈車藥、止痛藥','情境']
+    ],
+    outfit:[
+      ['shirt','好走的鞋加輕便外套','車站到飯店要走一段路。'],
+      ['umbrella','傘放行李箱外層','下車遇到雨不用翻箱子。'],
+      ['bell','出門前檢查瓦斯與插座','旅行兩天，安全檢查不能省。']
+    ],
+    timeline:[
+      ['07:42','現在','最後檢查行李中','next'],
+      ['09:25','出發','公車約 45 分鐘到台北車站',''],
+      ['10:20','抵達車站','先買早餐再進月台',''],
+      ['10:40','火車出發','自強號，座位 7 車 12 號',''],
+      ['13:05','抵達目的地','先到飯店放行李','']
+    ]
+  },
+  { id:'medical', label:'看醫生', icon:'cross', desc:'健保卡、藥單、病歷資料',
+    dest:'診所', arrive:'09:00', travel:18, mode:'騎機車',
+    summary:'診所 <b>9 點</b>開始看診，建議提早報到。<b>8:32 前出門</b>，健保卡別忘了。',
+    items:[
+      ['手機','出門必備','情境'],['錢包','掛號費與藥費','情境'],['鑰匙','回家開門','情境'],
+      ['健保卡','看診必備，最重要','情境'],['上次藥單','給醫生參考','情境'],['症狀紀錄','手機備忘錄已寫好','情境'],
+      ['口罩','診所人多，保護自己','情境'],['折疊傘','備著，臨時下雨不慌','情境']
+    ],
+    outfit:[
+      ['shirt','寬鬆好穿脫的上衣','量血壓、聽診都方便。'],
+      ['umbrella','折疊傘隨身帶','備著，臨時下雨不慌。'],
+      ['bell','提早 10 分鐘報到','熱門時段人多，早到早看。']
+    ],
+    timeline:[
+      ['07:42','現在','準備出門，清單確認中','next'],
+      ['08:32','出發','騎機車約 18 分鐘',''],
+      ['09:00','診所報到','記得帶健保卡',''],
+      ['09:40','領藥','藥局在診所隔壁',''],
+      ['10:15','回家休息','多喝水、按時吃藥','']
+    ]
+  },
+  { id:'shopping', label:'購物採買', icon:'cart', desc:'購物清單、環保袋、會員卡',
+    dest:'大賣場', arrive:'10:00', travel:25, mode:'開車',
+    summary:'購物清單已經列好了，<b>9:25 前出門</b>避開人潮。',
+    items:[
+      ['手機','出門必備','情境'],['錢包與信用卡','出門必備','情境'],['鑰匙','回家開門','情境'],
+      ['購物清單','牛奶、雞蛋、青菜、衛生紙','情境'],['環保袋兩個','買得多才裝得下','情境'],
+      ['會員卡','累積點數','情境'],['保冷袋','冷凍食品專用','情境'],['折疊傘','備著，臨時下雨不慌','情境']
+    ],
+    outfit:[
+      ['shirt','輕便休閒服','賣場冷氣強，帶件薄外套。'],
+      ['umbrella','傘放車上就好','備著，臨時下雨再拿。'],
+      ['bell','先買常溫、最後買冷凍','冷凍食品不會退冰。']
+    ],
+    timeline:[
+      ['07:42','現在','確認購物清單中','next'],
+      ['09:25','出發','開車約 25 分鐘',''],
+      ['10:00','抵達賣場','避開中午人潮',''],
+      ['11:15','結帳回家','冷凍食品最後拿',''],
+      ['12:00','到家整理','先冰冷藏冷凍品','']
+    ]
+  },
+  { id:'dinner', label:'朋友聚餐', icon:'coffee', desc:'訂位、禮物、回程交通',
+    dest:'中山站餐酒館', arrive:'18:30', travel:38, mode:'捷運 + 步行',
+    summary:'晚上聚餐，<b>17:42 前出門</b>搭捷運最穩。',
+    items:[
+      ['手機','出門必備','情境'],['錢包','分帳用','情境'],['鑰匙','回家開門','情境'],
+      ['訂位資訊','18:30 六位','情境'],['行動電源','拍照、叫車都要電','情境'],
+      ['折疊傘','備著，臨時下雨不慌','情境'],['薄外套','晚上和餐廳冷氣都偏涼','情境']
+    ],
+    outfit:[
+      ['shirt','襯衫加薄外套','餐廳冷氣強，帶件薄外套比較舒服。'],
+      ['umbrella','折疊傘隨身帶','放包包裡，臨時下雨不慌。'],
+      ['bell','搭捷運不要開車','聚餐可能小酌，安全第一。']
+    ],
+    timeline:[
+      ['07:42','現在','白天先忙自己的事','next'],
+      ['17:42','出發','捷運 + 步行，約 38 分鐘',''],
+      ['18:30','朋友聚餐','中山站餐酒館，已訂位',''],
+      ['21:00','散步續攤','附近散步續攤',''],
+      ['22:30','搭捷運回家','末班車前都來得及','']
+    ]
+  }
 ];
 
-/* ---------- 狀態與本地儲存 ---------- */
-const STORAGE_KEY = "smartButlerState.v1";
-const defaultState = {
-  scenario: "school",
-  city: "臺北市",
-  aqi: 65,
-  schedules: [],
-  checked: {},
-  customItems: {}
-};
+/* 台灣 22 縣市（供下拉選單與自動定位找最近縣市） */
+var CITIES = [
+  { id:'keelung',        name:'基隆市', lat:25.128, lon:121.742 },
+  { id:'taipei',         name:'台北市', lat:25.033, lon:121.565 },
+  { id:'new-taipei',     name:'新北市', lat:25.012, lon:121.465 },
+  { id:'taoyuan',        name:'桃園市', lat:24.993, lon:121.301 },
+  { id:'hsinchu-city',   name:'新竹市', lat:24.814, lon:120.967 },
+  { id:'hsinchu-county', name:'新竹縣', lat:24.838, lon:121.018 },
+  { id:'miaoli',         name:'苗栗縣', lat:24.560, lon:120.821 },
+  { id:'taichung',       name:'台中市', lat:24.137, lon:120.687 },
+  { id:'changhua',       name:'彰化縣', lat:24.052, lon:120.516 },
+  { id:'nantou',         name:'南投縣', lat:23.961, lon:120.971 },
+  { id:'yunlin',         name:'雲林縣', lat:23.709, lon:120.431 },
+  { id:'chiayi-city',    name:'嘉義市', lat:23.480, lon:120.449 },
+  { id:'chiayi-county',  name:'嘉義縣', lat:23.452, lon:120.255 },
+  { id:'tainan',         name:'台南市', lat:22.999, lon:120.227 },
+  { id:'kaohsiung',      name:'高雄市', lat:22.627, lon:120.301 },
+  { id:'pingtung',       name:'屏東縣', lat:22.551, lon:120.548 },
+  { id:'yilan',          name:'宜蘭縣', lat:24.702, lon:121.738 },
+  { id:'hualien',        name:'花蓮縣', lat:23.987, lon:121.601 },
+  { id:'taitung',        name:'台東縣', lat:22.758, lon:121.144 },
+  { id:'penghu',         name:'澎湖縣', lat:23.571, lon:119.579 },
+  { id:'kinmen',         name:'金門縣', lat:24.449, lon:118.376 },
+  { id:'lienchiang',     name:'連江縣', lat:26.150, lon:119.949 }
+];
+function lookupCity(id){
+  for (var i = 0; i < CITIES.length; i++) if (CITIES[i].id === id) return CITIES[i];
+  return null;
+}
+function currentCity(){ return lookupCity(state.locationId) || CITIES[1]; }
 
-function loadState() {
+var STORAGE_KEY = 'goout-assistant.schedule.v1';
+
+function seedSchedule(scn){
+  return scn.timeline
+    .filter(function(t){ return t[1] !== '現在'; })
+    .map(function(t, idx){
+      return { id:'seed-' + scn.id + '-' + idx, time:t[0], title:t[1], note:t[2] };
+    });
+}
+function seedAllSchedules(){
+  var all = {};
+  SCENARIOS.forEach(function(s){ all[s.id] = seedSchedule(s); });
+  return all;
+}
+function loadStored(){
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Object.assign({}, defaultState, saved || {});
-  } catch (error) {
-    return Object.assign({}, defaultState);
+    var raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    var data = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || !data.schedules) return null;
+    var schedules = seedAllSchedules();
+    SCENARIOS.forEach(function(s){
+      if (Array.isArray(data.schedules[s.id])){
+        schedules[s.id] = data.schedules[s.id].filter(function(e){
+          return e && typeof e.time === 'string' && /^\d{1,2}:\d{2}$/.test(e.time) &&
+                 typeof e.title === 'string' && e.title.trim();
+        }).map(function(e, idx){
+          return {
+            id: typeof e.id === 'string' && e.id ? e.id : 'restored-' + s.id + '-' + idx,
+            time: e.time, title: e.title,
+            note: typeof e.note === 'string' ? e.note : ''
+          };
+        });
+      }
+    });
+    return { schedules:schedules, scenarioId:data.scenarioId, locationId:data.locationId };
+  } catch (err) {
+    return null;
   }
 }
 
-let state = loadState();
-let editingId = null;
-let pendingDeleteId = null;
-
-function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-/* ---------- DOM ---------- */
-const $ = (id) => document.getElementById(id);
-const els = {
-  todayLabel: $("todayLabel"),
-  scenarioChips: $("scenarioChips"),
-  citySelect: $("citySelect"),
-  locateButton: $("locateButton"),
-  locateStatus: $("locateStatus"),
-  overviewAdvice: $("overviewAdvice"),
-  weatherCity: $("weatherCity"),
-  aqiRange: $("aqiRange"),
-  aqiValue: $("aqiValue"),
-  aqiLevel: $("aqiLevel"),
-  aqiDot: $("aqiDot"),
-  aqiAdvice: $("aqiAdvice"),
-  checklist: $("checklist"),
-  checklistProgress: $("checklistProgress"),
-  progressBar: $("progressBar"),
-  customItemForm: $("customItemForm"),
-  customItemInput: $("customItemInput"),
-  resetChecklistButton: $("resetChecklistButton"),
-  scheduleForm: $("scheduleForm"),
-  scheduleTitleInput: $("scheduleTitleInput"),
-  scheduleDateInput: $("scheduleDateInput"),
-  arrivalTimeInput: $("arrivalTimeInput"),
-  travelMinutesInput: $("travelMinutesInput"),
-  bufferMinutesInput: $("bufferMinutesInput"),
-  transportSelect: $("transportSelect"),
-  locationInput: $("locationInput"),
-  scheduleSubmitButton: $("scheduleSubmitButton"),
-  cancelEditButton: $("cancelEditButton"),
-  scheduleList: $("scheduleList"),
-  scheduleEmpty: $("scheduleEmpty"),
-  reminderCard: document.querySelector(".reminder-card"),
-  reminderBadge: $("reminderBadge"),
-  reminderMain: $("reminderMain"),
-  reminderDetail: $("reminderDetail"),
-  countdown: $("countdown")
+var stored = loadStored();
+var state = {
+  scn: SCENARIOS[0],
+  items: [],
+  schedules: stored ? stored.schedules : seedAllSchedules(),
+  editingId: null,
+  locationId: (stored && lookupCity(stored.locationId)) ? stored.locationId : 'taipei',
+  restoredLocation: !!(stored && lookupCity(stored.locationId)),
+  airAqi: 82 /* 建議邏輯預覽值，非即時資料；連接環境部 API 後改由測站資料帶入 */
 };
-
-/* ---------- 工具函式 ---------- */
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[ch]));
+if (stored && stored.scenarioId){
+  for (var si = 0; si < SCENARIOS.length; si++){
+    if (SCENARIOS[si].id === stored.scenarioId) state.scn = SCENARIOS[si];
+  }
 }
 
-function pad(number) { return String(number).padStart(2, "0"); }
-
-function formatTime(date) {
-  return pad(date.getHours()) + ":" + pad(date.getMinutes());
+function saveStored(){
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      schedules: state.schedules,
+      scenarioId: state.scn.id,
+      locationId: state.locationId
+    }));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+function currentSchedule(){
+  if (!Array.isArray(state.schedules[state.scn.id])){
+    state.schedules[state.scn.id] = seedSchedule(state.scn);
+  }
+  return state.schedules[state.scn.id];
+}
+function sortSchedule(list){
+  list.sort(function(a, b){ return parseTime(a.time) - parseTime(b.time); });
+}
+function escapeHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-function formatDateLabel(dateText) {
-  const date = new Date(dateText + "T00:00:00");
-  return date.toLocaleDateString("zh-TW", {
-    month: "long", day: "numeric", weekday: "short"
+function $(id){ return document.getElementById(id); }
+function fmt(mins){
+  mins = ((mins % 1440) + 1440) % 1440;
+  var h = Math.floor(mins/60), m = mins % 60;
+  return h + ':' + (m < 10 ? '0' : '') + m;
+}
+function parseTime(s){ var p = s.split(':'); return (+p[0])*60 + (+p[1]); }
+
+var toastTimer;
+function toast(msg){
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
+}
+
+/* ---------- 情境中心 ---------- */
+function renderScenarios(){
+  $('scenarioGrid').innerHTML = SCENARIOS.map(function(s){
+    return '<button type="button" class="scn" data-id="'+s.id+'" aria-pressed="'+(s.id===state.scn.id)+'">' +
+      '<span class="ic" aria-hidden="true">'+ICONS[s.icon]+'</span>' +
+      '<b>'+s.label+'</b><span>'+s.desc+'</span></button>';
+  }).join('');
+  var btns = $('scenarioGrid').querySelectorAll('.scn');
+  for (var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click', function(){
+      var id = this.getAttribute('data-id');
+      for (var j=0;j<SCENARIOS.length;j++) if (SCENARIOS[j].id===id) selectScenario(SCENARIOS[j], true);
+    });
+  }
+}
+
+function selectScenario(scn, announce){
+  state.scn = scn;
+  state.items = scn.items.map(function(it, idx){
+    return { name:it[0], why:it[1], src:it[2], done: idx < 2 };
   });
+  $('heroScenario').textContent = scn.label;
+  $('heroSummary').innerHTML = scn.summary;
+  $('statDest').textContent = scn.dest;
+  $('statArrive').textContent = scn.arrive;
+  $('arriveInput').value = scn.arrive;
+  var sel = $('transportSelect');
+  for (var i=0;i<sel.options.length;i++){
+    if (+sel.options[i].value === scn.travel) sel.selectedIndex = i;
+  }
+  $('departMode').textContent = scn.mode;
+  renderScenarios();
+  renderChecklist();
+  renderOutfit();
+  renderLocationCard();
+  renderAirQuality();
+  closeScheduleForm();
+  renderTimeline();
+  updateCalc();
+  saveStored();
+  if (announce) toast('已切換到「'+scn.label+'」情境，清單和出發時間都重新生成了。');
 }
 
-function arrivalDate(schedule) {
-  return new Date(schedule.date + "T" + schedule.arrivalTime + ":00");
+/* ---------- 清單 ---------- */
+function renderChecklist(){
+  var el = $('checklistEl');
+  el.innerHTML = state.items.map(function(it, idx){
+    var cls = it.src==='自加' ? 'me' : '';
+    return '<li><button type="button" class="item'+(it.done?' done':'')+'" data-idx="'+idx+'" aria-pressed="'+it.done+'">' +
+      '<span class="box" aria-hidden="true">'+ICONS.check+'</span>' +
+      '<span><span class="name">'+escapeHtml(it.name)+'</span><span class="why">'+escapeHtml(it.why)+'</span></span>' +
+      '<span class="src '+cls+'">'+it.src+'</span></button></li>';
+  }).join('');
+  var btns = el.querySelectorAll('.item');
+  for (var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click', function(){
+      var idx = +this.getAttribute('data-idx');
+      state.items[idx].done = !state.items[idx].done;
+      renderChecklist();
+    });
+  }
+  var done = state.items.filter(function(it){return it.done;}).length;
+  var total = state.items.length;
+  var pct = total ? Math.round(done/total*100) : 0;
+  $('ring').style.setProperty('--p', pct);
+  $('ringPct').textContent = pct + '%';
+  $('statDone').textContent = done;
+  $('statTotal').textContent = ' / ' + total + ' 項';
+  var left = total - done;
+  $('progressTitle').textContent = left === 0 ? '全部帶齊，可以出門了' :
+    (done === 0 ? '開始準備吧' : '還差 ' + left + ' 項');
+  $('progressSub').textContent = left === 0
+    ? '「'+state.scn.label+'」情境的東西都確認完畢，安心出門。'
+    : '已確認 ' + done + ' 項，逐項點選打勾，全部完成就能安心出門。';
+  var rb = $('readyBtn');
+  rb.textContent = left === 0 ? '全部帶齊，出發！' : '出門前最後確認（還差 ' + left + ' 項）';
+  rb.classList.toggle('all', left === 0);
+  updateAirAction();
 }
 
-/* 核心算法：出發時間 = 抵達時間 − 交通時間 − 緩衝時間 */
-function departureDate(schedule) {
-  const totalMinutes = Number(schedule.travelMinutes) + Number(schedule.bufferMinutes);
-  return new Date(arrivalDate(schedule).getTime() - totalMinutes * 60000);
+function renderOutfit(){
+  $('outfitTag').textContent = state.scn.label + '情境';
+  $('outfitEl').innerHTML = state.scn.outfit.map(function(o){
+    return '<li><span class="dot" aria-hidden="true">'+ICONS[o[0]]+'</span>' +
+      '<span><b>'+o[1]+'</b><span>'+o[2]+'</span></span></li>';
+  }).join('');
 }
 
-function aqiInfo(aqi) {
-  if (aqi <= 50) return { level: "良好", color: "#22c55e", advice: "空氣很好，適合戶外活動。" };
-  if (aqi <= 100) return { level: "普通", color: "#eab308", advice: "空氣普通，一般活動沒問題，敏感族群留意身體狀況。" };
-  if (aqi <= 150) return { level: "對敏感族群不健康", color: "#f97316", advice: "建議戴口罩，敏感族群減少長時間戶外活動。" };
-  if (aqi <= 200) return { level: "對所有族群不健康", color: "#ef4444", advice: "請戴口罩，減少戶外活動，運動改到室內。" };
-  if (aqi <= 300) return { level: "非常不健康", color: "#a855f7", advice: "避免戶外活動，外出務必戴口罩。" };
-  return { level: "危害", color: "#881337", advice: "盡量不要外出，留在室內並關好門窗。" };
+function renderTimeline(){
+  var list = currentSchedule();
+  sortSchedule(list);
+  $('scheduleScenarioTag').textContent = state.scn.label + '情境';
+  $('scheduleEmpty').hidden = list.length > 0;
+  var nextIdx = -1;
+  for (var i = 0; i < list.length; i++){
+    if (parseTime(list[i].time) >= NOW){ nextIdx = i; break; }
+  }
+  $('timelineEl').innerHTML = list.map(function(e, idx){
+    var isNext = idx === nextIdx;
+    return '<li class="'+(isNext?'next':'')+'">' +
+      '<span class="tm">'+escapeHtml(e.time)+'</span><span class="pt-dot" aria-hidden="true"></span>' +
+      '<span class="tl-body"><b>'+escapeHtml(e.title)+
+        (isNext?'<span class="now-tag">下一站</span>':'')+'</b>' +
+        (e.note ? '<span>'+escapeHtml(e.note)+'</span>' : '')+'</span>' +
+      '<span class="tl-actions">' +
+        '<button type="button" data-edit="'+escapeHtml(e.id)+'" aria-label="編輯行程 '+escapeHtml(e.title)+'">編輯</button>' +
+        '<button type="button" class="del" data-del="'+escapeHtml(e.id)+'" aria-label="刪除行程 '+escapeHtml(e.title)+'">刪除</button>' +
+      '</span></li>';
+  }).join('');
+  var editBtns = $('timelineEl').querySelectorAll('[data-edit]');
+  for (var a = 0; a < editBtns.length; a++){
+    editBtns[a].addEventListener('click', function(){
+      openScheduleForm(this.getAttribute('data-edit'));
+    });
+  }
+  var delBtns = $('timelineEl').querySelectorAll('[data-del]');
+  for (var b = 0; b < delBtns.length; b++){
+    delBtns[b].addEventListener('click', function(){
+      deleteScheduleEntry(this.getAttribute('data-del'));
+    });
+  }
 }
 
-function currentItems() {
-  const base = SCENARIOS[state.scenario].items.slice();
-  if (state.aqi >= 101) base.push("口罩");
-  const custom = state.customItems[state.scenario] || [];
-  return Array.from(new Set(base.concat(custom)));
+function openScheduleForm(entryId){
+  var entry = null;
+  if (entryId){
+    var list = currentSchedule();
+    for (var i = 0; i < list.length; i++) if (list[i].id === entryId) entry = list[i];
+  }
+  state.editingId = entry ? entry.id : null;
+  $('scheduleFormTitle').textContent = entry ? '修改行程' : '新增行程';
+  $('sfSaveBtn').textContent = entry ? '儲存修改' : '儲存行程';
+  $('sfTime').value = entry ? entry.time : '';
+  $('sfTitle').value = entry ? entry.title : '';
+  $('sfNote').value = entry ? (entry.note || '') : '';
+  $('scheduleForm').classList.add('open');
+  $('scheduleForm').scrollIntoView({ behavior:'smooth', block:'nearest' });
+  setTimeout(function(){ (entry ? $('sfTitle') : $('sfTime')).focus(); }, 250);
 }
-
-/* ---------- 畫面渲染 ---------- */
-function renderToday() {
-  els.todayLabel.textContent = new Date().toLocaleDateString("zh-TW", {
-    year: "numeric", month: "long", day: "numeric", weekday: "long"
+function closeScheduleForm(){
+  state.editingId = null;
+  var form = $('scheduleForm');
+  if (form) form.classList.remove('open');
+}
+function deleteScheduleEntry(entryId){
+  var list = currentSchedule();
+  var removed = null;
+  state.schedules[state.scn.id] = list.filter(function(e){
+    if (e.id === entryId) removed = e;
+    return e.id !== entryId;
   });
+  if (state.editingId === entryId) closeScheduleForm();
+  var saved = saveStored();
+  renderTimeline();
+  if (removed){
+    toast(saved
+      ? '已刪除「'+removed.title+'」，變更已存在此瀏覽器。'
+      : '已刪除「'+removed.title+'」，但此瀏覽器不允許本地儲存，重新整理後會還原。');
+  }
 }
 
-function renderScenarios() {
-  els.scenarioChips.innerHTML = Object.keys(SCENARIOS).map((key) => {
-    const pressed = key === state.scenario ? "true" : "false";
-    return '<button type="button" class="chip" data-scenario="' + key +
-      '" aria-pressed="' + pressed + '">' + SCENARIOS[key].label + "</button>";
-  }).join("");
-}
-
-function renderCities() {
-  els.citySelect.innerHTML = CITIES.map(([name]) =>
-    '<option value="' + name + '">' + name + "</option>"
-  ).join("");
-  els.citySelect.value = state.city;
-  els.weatherCity.textContent = state.city;
-}
-
-function renderAqiAndAdvice() {
-  const info = aqiInfo(state.aqi);
-  els.aqiRange.value = state.aqi;
-  els.aqiValue.textContent = state.aqi;
-  els.aqiLevel.textContent = info.level;
-  els.aqiDot.style.background = info.color;
-  els.aqiAdvice.textContent = info.advice;
-
-  const scenario = SCENARIOS[state.scenario];
-  els.overviewAdvice.textContent =
-    state.city + "天氣即時資料尚未串接，出門前留意預報、備傘；" +
-    "空氣 AQI 預覽值 " + state.aqi + "（" + info.level + "），" + info.advice +
-    "穿搭建議：" + scenario.outfit + "。";
-}
-
-function renderChecklist() {
-  const items = currentItems();
-  const checkedForScenario = state.checked[state.scenario] || {};
-  let done = 0;
-
-  els.checklist.innerHTML = items.map((item) => {
-    const isChecked = Boolean(checkedForScenario[item]);
-    if (isChecked) done += 1;
-    return '<li><label class="' + (isChecked ? "is-done" : "") + '">' +
-      '<input type="checkbox" data-item="' + escapeHtml(item) + '"' +
-      (isChecked ? " checked" : "") + " />" +
-      "<span>" + escapeHtml(item) + "</span></label></li>";
-  }).join("");
-
-  els.checklistProgress.textContent = done + " / " + items.length;
-  els.progressBar.style.width = items.length ? (done / items.length * 100) + "%" : "0";
-}
-
-function sortedSchedules() {
-  return state.schedules.slice().sort((a, b) => arrivalDate(a) - arrivalDate(b));
-}
-
-function renderSchedules() {
-  const schedules = sortedSchedules();
-  els.scheduleEmpty.hidden = schedules.length > 0;
-  els.scheduleList.innerHTML = schedules.map((schedule) => {
-    const departure = departureDate(schedule);
-    const place = schedule.location ? " · " + escapeHtml(schedule.location) : "";
-    return '<article class="schedule-item">' +
-      "<div>" +
-        "<h3>" + escapeHtml(schedule.title) + "</h3>" +
-        '<p class="schedule-meta">' + formatDateLabel(schedule.date) +
-          " " + schedule.arrivalTime + " 抵達" + place + " · " +
-          escapeHtml(schedule.transport) + " " + schedule.travelMinutes +
-          " 分鐘 · 緩衝 " + schedule.bufferMinutes + " 分鐘</p>" +
-        '<p class="schedule-departure">最晚 ' + formatTime(departure) + " 出發</p>" +
-      "</div>" +
-      '<div class="schedule-actions">' +
-        '<button type="button" class="small-button" data-action="edit" data-id="' + schedule.id + '">修改</button>' +
-        '<button type="button" class="small-button is-danger" data-action="delete" data-id="' + schedule.id + '">刪除</button>' +
-      "</div>" +
-    "</article>";
-  }).join("");
-  renderReminder();
-}
-
-function renderReminder() {
-  const now = new Date();
-  const next = sortedSchedules().find((schedule) => arrivalDate(schedule) > now);
-
-  if (!next) {
-    els.reminderBadge.textContent = "尚無行程";
-    els.reminderMain.textContent = "新增行程後，這裡會算出最晚出發時間。";
-    els.reminderDetail.textContent = "出發時間 = 抵達時間 − 交通時間 − 緩衝時間";
-    els.countdown.textContent = "";
-    els.reminderCard.classList.remove("is-urgent");
+$('addScheduleBtn').addEventListener('click', function(){ openScheduleForm(null); });
+$('sfCancelBtn').addEventListener('click', closeScheduleForm);
+$('scheduleForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var time = $('sfTime').value;
+  var title = $('sfTitle').value.trim();
+  var note = $('sfNote').value.trim();
+  if (!time || !title){
+    toast('請先填好時間和行程名稱。');
     return;
   }
-
-  const departure = departureDate(next);
-  const minutesLeft = Math.round((departure - now) / 60000);
-  els.reminderBadge.textContent = formatDateLabel(next.date);
-  els.reminderMain.textContent = "「" + next.title + "」最晚 " + formatTime(departure) + " 出發";
-  els.reminderDetail.textContent =
-    next.arrivalTime + " 抵達 · " + next.transport + " " + next.travelMinutes +
-    " 分鐘 · 緩衝 " + next.bufferMinutes + " 分鐘" +
-    (next.location ? " · " + next.location : "") +
-    " · 空氣 AQI 預覽值 " + state.aqi + "（" + aqiInfo(state.aqi).level + "）";
-
-  if (minutesLeft > 60) {
-    els.countdown.textContent = "距離出發還有約 " + Math.floor(minutesLeft / 60) +
-      " 小時 " + (minutesLeft % 60) + " 分鐘";
-  } else if (minutesLeft > 0) {
-    els.countdown.textContent = "距離出發還有 " + minutesLeft + " 分鐘";
+  var list = currentSchedule();
+  var wasEditing = !!state.editingId;
+  if (wasEditing){
+    for (var i = 0; i < list.length; i++){
+      if (list[i].id === state.editingId){
+        list[i].time = time; list[i].title = title; list[i].note = note;
+      }
+    }
   } else {
-    els.countdown.textContent = "已經到出發時間了，現在就出門吧！";
+    list.push({
+      id:'entry-' + Date.now() + '-' + Math.floor(Math.random()*100000),
+      time:time, title:title, note:note
+    });
   }
-  els.reminderCard.classList.toggle("is-urgent", minutesLeft <= 10);
-}
-
-function renderAll() {
-  renderToday();
-  renderScenarios();
-  renderCities();
-  renderAqiAndAdvice();
-  renderChecklist();
-  renderSchedules();
-}
-
-/* ---------- 事件 ---------- */
-els.scenarioChips.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-scenario]");
-  if (!button) return;
-  state.scenario = button.dataset.scenario;
-  saveState();
-  renderScenarios();
-  renderAqiAndAdvice();
-  renderChecklist();
+  sortSchedule(list);
+  var saved = saveStored();
+  closeScheduleForm();
+  renderTimeline();
+  toast(saved
+    ? (wasEditing ? '已修改為 '+time+'「'+title+'」，並存在此瀏覽器。'
+                  : '已新增 '+time+'「'+title+'」，並存在此瀏覽器。')
+    : '行程已更新，但此瀏覽器不允許本地儲存，重新整理後會還原。');
 });
 
-els.citySelect.addEventListener("change", () => {
-  state.city = els.citySelect.value;
-  saveState();
-  renderCities();
-  renderAqiAndAdvice();
-  els.locateStatus.textContent = "已記住地點：" + state.city;
+
+/* ---------- 天氣地點：下拉選單＋自動定位＋記住上次地點 ---------- */
+function renderLocationCard(){
+  var city = currentCity();
+  var sel = $('citySelect');
+  if (!sel.options.length){
+    sel.innerHTML = CITIES.map(function(c){
+      return '<option value="'+c.id+'">'+c.name+'</option>';
+    }).join('');
+  }
+  sel.value = city.id;
+  $('dateLine').textContent = '12 月 10 日星期四 · 上午 7:42 · ' + city.name;
+  if (!$('wxStatus').textContent){
+    $('wxStatus').textContent = state.restoredLocation
+      ? '已顯示上次選擇的地點，下次打開也會記住。'
+      : '選好地點後會記在此瀏覽器，下次打開自動顯示。';
+  }
+}
+/* ---------- 空氣品質：環境部 AQI 分級與出門建議（預覽，未連接 API） ---------- */
+var AQI_LEVELS = [
+  { max:50,       id:'good',      label:'良好',
+    advice:'空氣清新，正常出門就好，戶外運動也適合。',
+    sport:'空氣清新，很適合戶外運動，記得補水就好。' },
+  { max:100,      id:'moderate',  label:'普通',
+    advice:'一般人可正常活動；敏感族群若覺得不適，減少戶外劇烈活動。',
+    sport:'大致適合運動；敏感族群運動時留意呼吸狀況，不舒服就降低強度。' },
+  { max:150,      id:'usg',       label:'對敏感族群不健康',
+    advice:'建議戴口罩，敏感族群減少戶外劇烈活動。',
+    sport:'建議把戶外運動改到室內，或縮短時間、降低強度，出門戴口罩。' },
+  { max:200,      id:'unhealthy', label:'對所有族群不健康',
+    advice:'建議戴口罩並減少戶外活動，敏感族群盡量留在室內。',
+    sport:'不建議戶外運動，改成室內活動，出門務必戴口罩。' },
+  { max:300,      id:'very',      label:'非常不健康',
+    advice:'避免戶外活動，非必要不要出門，出門戴口罩。',
+    sport:'取消戶外運動，留在室內，非必要不要出門。' },
+  { max:Infinity, id:'hazardous', label:'危害',
+    advice:'留在室內並關好門窗，非必要不要出門。',
+    sport:'留在室內並關好門窗，不要進行戶外運動。' }
+];
+function aqiLevel(value){
+  for (var i = 0; i < AQI_LEVELS.length; i++){
+    if (value <= AQI_LEVELS[i].max) return AQI_LEVELS[i];
+  }
+  return AQI_LEVELS[AQI_LEVELS.length - 1];
+}
+function airAdviceText(){
+  var level = aqiLevel(state.airAqi);
+  return state.scn.id === 'sport' ? level.sport : level.advice;
+}
+function updateAirAction(){
+  var btn = $('aqActionBtn');
+  if (!btn) return;
+  var needsMask = state.airAqi >= 101;
+  var hasMask = state.items.some(function(it){ return it.name.indexOf('口罩') >= 0; });
+  btn.disabled = !needsMask || hasMask;
+  btn.classList.toggle('ghost', !needsMask || hasMask);
+  btn.textContent = !needsMask ? '目前不需特別準備口罩' :
+    (hasMask ? '口罩已在出門清單中' : '把口罩加入出門清單');
+}
+function airShortText(){
+  var id = aqiLevel(state.airAqi).id;
+  if (id === 'good') return '正常出門就好';
+  if (id === 'moderate') return '敏感族群留意';
+  if (id === 'usg') return '建議戴口罩';
+  if (id === 'unhealthy') return '戴口罩、減少外出';
+  if (id === 'very') return '避免戶外活動';
+  return '留在室內';
+}
+function renderTodayBrief(){
+  var level = aqiLevel(state.airAqi);
+  $('todayBrief').innerHTML =
+    '<b>今日建議</b>　天氣：' + currentCity().name + '，出門前留意預報、備把傘；' +
+    '空氣：' + level.label + '（AQI 預覽 ' + state.airAqi + '），' + airShortText() + '；' +
+    '穿搭：' + state.scn.outfit[0][1] + '。';
+}
+function renderAirQuality(){
+  var level = aqiLevel(state.airAqi);
+  $('air').setAttribute('data-level', level.id);
+  $('aqCity').textContent = currentCity().name + ' · 依目前選擇地點';
+  $('aqNum').textContent = state.airAqi;
+  $('aqLevel').textContent = level.label;
+  $('aqAdviceTitle').textContent = state.scn.id === 'sport' ? '出門建議（運動情境）' : '出門建議';
+  $('aqAdvice').textContent = airAdviceText();
+  $('aqMarker').style.left = (Math.min(state.airAqi, 350) / 350 * 100) + '%';
+  $('aqRange').value = state.airAqi;
+  $('aqRangeVal').textContent = state.airAqi;
+  updateAirAction();
+  renderTodayBrief();
+  updateCalc();
+}
+$('aqRange').addEventListener('input', function(){
+  state.airAqi = +this.value;
+  renderAirQuality();
+});
+$('aqActionBtn').addEventListener('click', function(){
+  var level = aqiLevel(state.airAqi);
+  state.items.push({
+    name:'口罩',
+    why:'AQI 預覽值 ' + state.airAqi + '（' + level.label + '），出門戴著',
+    src:'空氣', done:false
+  });
+  renderChecklist();
+  updateAirAction();
+  toast('已依空氣品質建議，把口罩加入出門清單。');
 });
 
-els.locateButton.addEventListener("click", () => {
-  if (!navigator.geolocation) {
-    els.locateStatus.textContent = "這個瀏覽器不支援定位，請用下拉選單選縣市。";
+function distanceKm(lat1, lon1, lat2, lon2){
+  var rad = Math.PI / 180;
+  var dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+$('citySelect').addEventListener('change', function(){
+  state.locationId = this.value;
+  var saved = saveStored();
+  renderLocationCard();
+  renderAirQuality();
+  $('wxStatus').textContent = '已切換到' + currentCity().name +
+    (saved ? '，下次打開會記住這個地點。'
+           : '，但此瀏覽器不允許本地儲存，下次打開會回到預設地點。');
+});
+
+var locating = false;
+$('locateBtn').addEventListener('click', function(){
+  if (locating) return;
+  var btn = this;
+  if (!navigator.geolocation){
+    $('wxStatus').textContent = '這個瀏覽器不支援自動定位，請用下拉選單選擇地點。';
     return;
   }
-  els.locateStatus.textContent = "定位中…";
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-      const { latitude, longitude } = position.coords;
-      let nearest = CITIES[0];
-      let nearestDistance = Infinity;
-      CITIES.forEach((city) => {
-        const distance = Math.hypot(city[1] - latitude, city[2] - longitude);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearest = city;
-        }
+  locating = true;
+  var original = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = '定位中…';
+  $('wxStatus').textContent = '正在取得你的位置…';
+  function finish(){
+    locating = false;
+    btn.disabled = false;
+    btn.innerHTML = original;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    finish();
+    var nearest = null, nearestDist = Infinity;
+    CITIES.forEach(function(c){
+      var d = distanceKm(pos.coords.latitude, pos.coords.longitude, c.lat, c.lon);
+      if (d < nearestDist){ nearestDist = d; nearest = c; }
+    });
+    state.locationId = nearest.id;
+    var saved = saveStored();
+    renderLocationCard();
+    renderAirQuality();
+    $('wxStatus').textContent = (nearestDist > 200
+      ? '你目前不在台灣附近，已選最接近的' + nearest.name + '。'
+      : '已定位到' + nearest.name + '附近。') +
+      (saved ? '下次打開會記住這個地點。' : '但此瀏覽器不允許本地儲存，下次打開會回到預設地點。');
+  }, function(err){
+    finish();
+    $('wxStatus').textContent =
+      err.code === 1 ? '你沒有允許定位，沒關係，用下拉選單選地點就好。' :
+      err.code === 3 ? '定位逾時，請再試一次或用下拉選單選擇地點。' :
+                       '目前抓不到位置，請用下拉選單選擇地點。';
+  }, { timeout:10000, maximumAge:600000 });
+});
+
+/* ---------- 出發規劃 ---------- */
+function updateCalc(){
+  var arrive = parseTime($('arriveInput').value || state.scn.arrive);
+  var travel = +$('transportSelect').value;
+  var buffer = +$('bufferRange').value;
+  $('bufferVal').textContent = buffer + ' 分鐘';
+  var depart = arrive - travel - buffer;
+  $('calcOut').textContent = fmt(depart);
+  $('calcNote').textContent = '車程約 ' + travel + ' 分鐘，預留 ' + buffer + ' 分鐘緩衝，' + fmt(arrive) + ' 準時抵達。';
+  $('departTime').textContent = fmt(depart);
+  $('statDepart').textContent = fmt(depart);
+  var diff = depart - NOW;
+  $('departCd').textContent = diff > 0 ? '還有 ' + diff + ' 分鐘' :
+    (diff === 0 ? '就是現在，出發！' : '已超過建議時間 ' + (-diff) + ' 分鐘');
+  $('departNote').textContent = '前往' + state.scn.dest + '，' + state.scn.mode +
+    '約 ' + travel + ' 分鐘。空氣' + aqiLevel(state.airAqi).label +
+    '（AQI 預覽 ' + state.airAqi + '），' + airShortText() +
+    '。出發前記得再確認一次清單。';
+}
+$('arriveInput').addEventListener('input', updateCalc);
+$('transportSelect').addEventListener('change', updateCalc);
+$('bufferRange').addEventListener('input', updateCalc);
+
+/* ---------- 自加項目 / 出門確認 ---------- */
+$('addForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var v = $('addInput').value.trim();
+  if (!v) return;
+  state.items.push({ name:v, why:'自己加入的項目', src:'自加', done:false });
+  $('addInput').value = '';
+  renderChecklist();
+  toast('已把「'+v+'」加入清單。');
+});
+
+$('readyBtn').addEventListener('click', function(){
+  var missing = state.items.filter(function(it){return !it.done;});
+  if (missing.length === 0){
+    toast('全部帶齊了！前往' + state.scn.dest + '，路上小心，祝你今天順利。');
+  } else {
+    toast('等一下，還有 ' + missing.length + ' 項沒確認：' +
+      missing.slice(0,3).map(function(it){return it.name;}).join('、') +
+      (missing.length > 3 ? ' 等' : '') + '。');
+  }
+});
+
+/* ---------- 智慧管家 ---------- */
+var RULES = [
+  { keys:['面試'], reply:'面試最重要的是文件和儀容，我幫你把這幾項加進清單：',
+    add:[['履歷影本兩份','面試官可能臨時要','自加'],['身分證件','報到核對身分','自加'],['作品集','展示你的專題成果','自加']] },
+  { keys:['運動','跑步','健身'], reply:'運動記得補水和換洗衣物，這幾項我幫你加進清單：',
+    add:[['運動水壺','至少 700ml','自加'],['毛巾','擦汗用','自加'],['換洗衣物','運動後更換','自加']] },
+  { keys:['旅行','出遊','露營'], reply:'旅行最怕忘記證件和充電器，我先幫你加這幾項，完整清單可以切換到「旅行」情境：',
+    add:[['證件','身分證、健保卡','自加'],['充電器與行動電源','出門在外最怕沒電','自加'],['常備藥','暈車藥、止痛藥','自加']] },
+  { keys:['遲到','來不及','趕'], reply:'別慌。依目前的規劃，最晚出門時間已經算好了；如果真的來不及，建議改搭捷運，時間最穩定，也先傳訊息告知對方會晚到幾分鐘。', add:[] }
+];
+var CHIPS = ['幫我新增 15:00 專題討論','我等一下要去面試','空氣品質如何？','今天會下雨嗎？','運動要帶什麼？','要遲到了怎麼辦？','今天穿什麼好？'];
+
+function addMsg(text, who, listItems){
+  var d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.innerHTML = text;
+  if (listItems && listItems.length){
+    var ul = document.createElement('ul');
+    listItems.forEach(function(n){
+      var li = document.createElement('li'); li.textContent = n; ul.appendChild(li);
+    });
+    d.appendChild(ul);
+  }
+  $('chatEl').appendChild(d);
+  $('chatEl').scrollTop = $('chatEl').scrollHeight;
+}
+
+function askBot(q){
+  addMsg(escapeHtml(q), 'me');
+  var timeMatch = q.match(/(\d{1,2})[:：](\d{2})/);
+  if (timeMatch && /(新增|加入|排|提醒)/.test(q)){
+    var hh = Math.min(23, +timeMatch[1]), mm = Math.min(59, +timeMatch[2]);
+    var timeStr = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    var title = q.replace(timeMatch[0], '')
+      .replace(/幫我|請|新增|加入|行程|提醒我|排一下|排/g, '').trim() || '新行程';
+    setTimeout(function(){
+      var list = currentSchedule();
+      list.push({
+        id:'entry-' + Date.now() + '-' + Math.floor(Math.random()*100000),
+        time:timeStr, title:title, note:'由智慧管家加入'
       });
-      state.city = nearest[0];
-      saveState();
-      renderCities();
-      renderAqiAndAdvice();
-      els.locateStatus.textContent = "已定位到最近的縣市：" + state.city;
-    },
-    () => {
-      els.locateStatus.textContent = "定位失敗或未授權，請用下拉選單選縣市。";
-    },
-    { timeout: 8000 }
-  );
-});
-
-els.aqiRange.addEventListener("input", () => {
-  state.aqi = Number(els.aqiRange.value);
-  saveState();
-  renderAqiAndAdvice();
-  renderChecklist();
-  renderReminder();
-});
-
-els.checklist.addEventListener("change", (event) => {
-  const checkbox = event.target.closest('input[type="checkbox"]');
-  if (!checkbox) return;
-  if (!state.checked[state.scenario]) state.checked[state.scenario] = {};
-  state.checked[state.scenario][checkbox.dataset.item] = checkbox.checked;
-  saveState();
-  renderChecklist();
-});
-
-els.customItemForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const item = els.customItemInput.value.trim();
-  if (!item) return;
-  if (!state.customItems[state.scenario]) state.customItems[state.scenario] = [];
-  if (!state.customItems[state.scenario].includes(item)) {
-    state.customItems[state.scenario].push(item);
+      sortSchedule(list);
+      var saved = saveStored();
+      renderTimeline();
+      addMsg('好，已經把 '+timeStr+'「'+escapeHtml(title)+'」排進「'+state.scn.label+'」情境的今日行程'+
+        (saved ? '，並存在此瀏覽器，重新整理後還在。' : '。不過此瀏覽器不允許本地儲存，重新整理後會還原。'), 'bot');
+    }, 450);
+    return;
   }
-  els.customItemInput.value = "";
-  saveState();
-  renderChecklist();
-});
-
-els.resetChecklistButton.addEventListener("click", () => {
-  state.checked[state.scenario] = {};
-  saveState();
-  renderChecklist();
-});
-
-function resetScheduleForm() {
-  editingId = null;
-  els.scheduleForm.reset();
-  els.travelMinutesInput.value = 30;
-  els.bufferMinutesInput.value = 10;
-  const today = new Date();
-  els.scheduleDateInput.value = today.getFullYear() + "-" +
-    pad(today.getMonth() + 1) + "-" + pad(today.getDate());
-  els.scheduleSubmitButton.textContent = "新增行程";
-  els.cancelEditButton.hidden = true;
-}
-
-els.scheduleForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const schedule = {
-    id: editingId || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
-    title: els.scheduleTitleInput.value.trim(),
-    date: els.scheduleDateInput.value,
-    arrivalTime: els.arrivalTimeInput.value,
-    travelMinutes: Number(els.travelMinutesInput.value),
-    bufferMinutes: Number(els.bufferMinutesInput.value),
-    transport: els.transportSelect.value,
-    location: els.locationInput.value.trim()
-  };
-  if (!schedule.title || !schedule.date || !schedule.arrivalTime) return;
-
-  if (editingId) {
-    state.schedules = state.schedules.map((item) =>
-      item.id === editingId ? schedule : item
-    );
-  } else {
-    state.schedules.push(schedule);
+  if (/(空氣|AQI|空品|口罩)/i.test(q)){
+    setTimeout(function(){
+      var level = aqiLevel(state.airAqi);
+      addMsg('目前畫面上的 AQI 預覽值是 ' + state.airAqi + '（' + level.label + '），還不是環境部的即時資料。依這個數值，' + airAdviceText(), 'bot');
+    }, 450);
+    return;
   }
-  saveState();
-  resetScheduleForm();
-  renderSchedules();
-});
-
-els.cancelEditButton.addEventListener("click", resetScheduleForm);
-
-els.scheduleList.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-action]");
-  if (!button) return;
-  const schedule = state.schedules.find((item) => item.id === button.dataset.id);
-  if (!schedule) return;
-
-  if (button.dataset.action === "edit") {
-    editingId = schedule.id;
-    els.scheduleTitleInput.value = schedule.title;
-    els.scheduleDateInput.value = schedule.date;
-    els.arrivalTimeInput.value = schedule.arrivalTime;
-    els.travelMinutesInput.value = schedule.travelMinutes;
-    els.bufferMinutesInput.value = schedule.bufferMinutes;
-    els.transportSelect.value = schedule.transport;
-    els.locationInput.value = schedule.location || "";
-    els.scheduleSubmitButton.textContent = "儲存修改";
-    els.cancelEditButton.hidden = false;
-    els.scheduleTitleInput.focus();
-    els.scheduleForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (/(下雨|雨傘|天氣)/.test(q)){
+    setTimeout(function(){
+      addMsg('我目前沒有天氣資料可以查，沒辦法確認會不會下雨。出門前可以先看一下氣象預報，包包裡備一把折疊傘比較安心。', 'bot');
+    }, 450);
+    return;
   }
-
-  if (button.dataset.action === "delete") {
-    /* 兩段式確認：第一次按下變成確認文字，再按一次才真的刪除 */
-    if (pendingDeleteId !== schedule.id) {
-      pendingDeleteId = schedule.id;
-      button.textContent = "再按一次刪除";
+  if (/(穿|衣服|穿搭)/.test(q)){
+    setTimeout(function(){
+      var first = state.scn.outfit[0];
+      addMsg('依「'+state.scn.label+'」情境，建議：'+first[1]+'。'+first[2]+'出門前再依當天天氣調整就好。', 'bot');
+    }, 450);
+    return;
+  }
+  var rule = null;
+  for (var i=0;i<RULES.length;i++){
+    for (var j=0;j<RULES[i].keys.length;j++){
+      if (q.indexOf(RULES[i].keys[j]) >= 0) rule = RULES[i];
+    }
+    if (rule) break;
+  }
+  setTimeout(function(){
+    if (!rule){
+      addMsg('我聽到了。你可以叫我排程（例如「幫我新增 15:00 專題討論」），或問我面試、運動、旅行要帶什麼、天氣和穿搭。', 'bot');
       return;
     }
-    pendingDeleteId = null;
-    state.schedules = state.schedules.filter((item) => item.id !== schedule.id);
-    if (editingId === schedule.id) resetScheduleForm();
-    saveState();
-    renderSchedules();
-  }
+    var added = [];
+    rule.add.forEach(function(a){
+      var exists = state.items.some(function(it){ return it.name === a[0]; });
+      if (!exists){
+        state.items.push({ name:a[0], why:a[1], src:a[2], done:false });
+        added.push(a[0]);
+      }
+    });
+    if (added.length) renderChecklist();
+    addMsg(rule.reply + (rule.add.length && !added.length ? '（清單裡都已經有了）' : ''), 'bot', added);
+  }, 450);
+}
+
+$('chipRow').innerHTML = CHIPS.map(function(c){
+  return '<button type="button" class="chip">'+c+'</button>';
+}).join('');
+var chips = $('chipRow').querySelectorAll('.chip');
+for (var ci=0; ci<chips.length; ci++){
+  chips[ci].addEventListener('click', function(){ askBot(this.textContent); });
+}
+$('chatForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var v = $('chatInput').value.trim();
+  if (!v) return;
+  $('chatInput').value = '';
+  askBot(v);
 });
 
-/* ---------- 啟動 ---------- */
-resetScheduleForm();
-renderAll();
-setInterval(renderReminder, 30000);
+/* ---------- init ---------- */
+selectScenario(state.scn, false);
+addMsg('早安！我是你的出門管家。今天去「'+state.scn.label+'」的清單已經準備好了，今日行程可以自己新增、修改，會存在此瀏覽器；也可以直接叫我幫你排。', 'bot');
