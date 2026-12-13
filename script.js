@@ -1,5 +1,6 @@
 /* 智慧出門隨身管家 — script.js
-   已整合系統即時時間、中央氣象署預報 API (F-C0032-001) 與環境部 AQI API (aqx_p_432 + 自動備援)。 */
+   已整合系統即時時間、中央氣象署預報 API (F-C0032-001)、環境部 AQI API (含 3 秒超時自動備援)、
+   時分倒數顯示，以及空氣品質模擬後一鍵切回即時數據功能。 */
 
 /* ========== 請在這裡填入你的兩組官方 API 金鑰 ========== */
 var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
@@ -340,7 +341,7 @@ function toast(msg){
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
 
-/* ---------- 中央氣象署 & 環境部即時 API（含自動備援） ---------- */
+/* ---------- 中央氣象署 & 環境部即時 API（含 3 秒超時自動備援） ---------- */
 function renderWeatherBox(){
   var box = $('wxBox');
   if (!box) return;
@@ -408,10 +409,11 @@ function fetchOfficialApis(){
           station: city.name + '區',
           publishtime: '即時環境測站數據'
         };
-        state.isAirPreview = false;
-        state.airAqi = state.airLive.aqi;
+        if (!state.isAirPreview){
+          state.airAqi = state.airLive.aqi;
+        }
         renderAirQuality();
-        setText('aqApiTag', '環境空品 · 即時');
+        if (!state.isAirPreview) setText('aqApiTag', '環境空品 · 即時');
       }
     }).catch(function(){
       setText('aqApiTag', '空品連線異常');
@@ -423,9 +425,7 @@ function fetchOfficialApis(){
     return;
   }
 
-  /* 設定 3 秒超時保護，避免卡在讀取中 */
   var timer = setTimeout(fallbackAir, 3000);
-
   var moenvUrl = 'https://data.moenv.gov.tw/api/v2/aqx_p_432?format=json&limit=100&api_key=' + encodeURIComponent(MOENV_API_KEY);
   fetch(moenvUrl)
     .then(function(r){ if (!r.ok) throw new Error('MOENV ' + r.status); return r.json(); })
@@ -446,8 +446,9 @@ function fetchOfficialApis(){
           station: st.sitename || '測站',
           publishtime: st.publishtime || ''
         };
-        state.isAirPreview = false;
-        state.airAqi = state.airLive.aqi;
+        if (!state.isAirPreview){
+          state.airAqi = state.airLive.aqi;
+        }
         renderAirQuality();
       } else {
         fallbackAir();
@@ -679,7 +680,7 @@ function renderLocationCard(){
   }
 }
 
-/* ---------- 空氣品質：環境部 AQI 分級與出門建議 ---------- */
+/* ---------- 空氣品質：環境部 AQI 分級、模擬預覽與一鍵切回即時數據 ---------- */
 var AQI_LEVELS = [
   { max:50,       id:'good',      label:'良好',
     advice:'空氣清新，正常出門就好，戶外運動也適合。',
@@ -742,6 +743,37 @@ function renderTodayBrief(){
     '空氣：' + level.label + '（' + aqTag + state.airAqi + '），' + airShortText() + '；' +
     '穿搭：' + state.scn.outfit[0][1] + '。');
 }
+
+/* 動態建立「切回即時數據」按鈕（拖動滑桿預覽時出現，點擊立刻還原即時數值） */
+function ensureResetAirBtn(){
+  var btn = $('aqResetBtn');
+  if (btn) return btn;
+  var rangeEl = $('aqRange');
+  if (!rangeEl || !rangeEl.parentNode) return null;
+
+  btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'aqResetBtn';
+  btn.className = 'ghost';
+  btn.textContent = '切回即時數據';
+  btn.style.cssText = 'margin-left:8px;padding:4px 10px;font-size:12.5px;border-radius:999px;cursor:pointer;display:none;';
+
+  btn.addEventListener('click', function(){
+    state.isAirPreview = false;
+    if (state.airLive && typeof state.airLive.aqi === 'number'){
+      state.airAqi = state.airLive.aqi;
+    } else {
+      fetchOfficialApis();
+    }
+    btn.style.display = 'none';
+    renderAirQuality();
+    toast('已切換回' + currentCity().name + '的即時空氣品質數據。');
+  });
+
+  rangeEl.parentNode.appendChild(btn);
+  return btn;
+}
+
 function renderAirQuality(){
   var level = aqiLevel(state.airAqi);
   if ($('air')) $('air').setAttribute('data-level', level.id);
@@ -755,10 +787,13 @@ function renderAirQuality(){
   if ($('aqRange')) $('aqRange').value = state.airAqi;
   setText('aqRangeVal', state.airAqi);
 
+  var resetBtn = ensureResetAirBtn();
+  if (resetBtn) resetBtn.style.display = state.isAirPreview ? 'inline-block' : 'none';
+
   if (state.isAirPreview){
-    setText('aqApiTag', '環境部 AQI · 預覽模式');
+    setText('aqApiTag', '環境空品 · 預覽模式');
   } else if (state.airLive){
-    setText('aqApiTag', '環境部 AQI · 即時');
+    setText('aqApiTag', '環境空品 · 即時');
   }
 
   if (state.airLive){
@@ -775,11 +810,13 @@ function renderAirQuality(){
   renderTodayBrief();
   updateCalc();
 }
+
 $('aqRange').addEventListener('input', function(){
   state.airAqi = +this.value;
   state.isAirPreview = true;
   renderAirQuality();
 });
+
 $('aqActionBtn').addEventListener('click', function(){
   var level = aqiLevel(state.airAqi);
   state.items.push({
@@ -803,6 +840,7 @@ function distanceKm(lat1, lon1, lat2, lon2){
 
 $('citySelect').addEventListener('change', function(){
   state.locationId = this.value;
+  state.isAirPreview = false;
   var saved = saveStored();
   renderLocationCard();
   renderAirQuality();
@@ -838,6 +876,7 @@ $('locateBtn').addEventListener('click', function(){
       if (d < nearestDist){ nearestDist = d; nearest = c; }
     });
     state.locationId = nearest.id;
+    state.isAirPreview = false;
     var saved = saveStored();
     renderLocationCard();
     renderAirQuality();
@@ -855,7 +894,7 @@ $('locateBtn').addEventListener('click', function(){
   }, { timeout:10000, maximumAge:600000 });
 });
 
-/* ---------- 出發規劃 ---------- */
+/* ---------- 出發規劃（時分倒數格式） ---------- */
 function formatDuration(totalMins){
   var h = Math.floor(totalMins / 60);
   var m = totalMins % 60;
@@ -883,7 +922,6 @@ function updateCalc(){
     '（' + aqTag + state.airAqi + '），' + airShortText() +
     '。出發前記得再確認一次清單。');
 }
-
 $('arriveInput').addEventListener('input', updateCalc);
 $('transportSelect').addEventListener('change', updateCalc);
 $('bufferRange').addEventListener('input', updateCalc);
