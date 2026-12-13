@@ -2,8 +2,8 @@
    已整合系統即時時間、中央氣象署預報 API (F-C0032-001) 與環境部 AQI API (aqx_p_432)。 */
 
 /* ========== 請在這裡填入你的兩組官方 API 金鑰 ========== */
-var CWA_API_KEY   = '在這裡貼上你的中央氣象署_API_授權碼';
-var MOENV_API_KEY = '在這裡貼上你的環境部_API_KEY';
+var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
+var MOENV_API_KEY = '1911cdd6-6252-49b9-a508-2de801230978';
 
 /* 即時系統時間工具 */
 function getNowMinutes(){
