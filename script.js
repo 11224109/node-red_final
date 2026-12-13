@@ -1,7 +1,30 @@
-/* 智慧出門隨身管家 — script.js（原本設計風格）
-   純前端原型：行程、天氣地點存在瀏覽器 localStorage，不用資料庫。
-   空氣品質為環境部 AQI 建議邏輯預覽，尚未串接即時 API。 */
-var NOW = 7*60 + 42; /* 示範時間 上午 7:42 */
+/* 智慧出門隨身管家 — script.js
+   已整合系統即時時間、中央氣象署預報 API (F-C0032-001) 與環境部 AQI API (aqx_p_432)。 */
+
+/* ========== 請在這裡填入你的兩組官方 API 金鑰 ========== */
+var CWA_API_KEY   = '在這裡貼上你的中央氣象署_API_授權碼';
+var MOENV_API_KEY = '在這裡貼上你的環境部_API_KEY';
+
+/* 即時系統時間工具 */
+function getNowMinutes(){
+  var d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+function formatLiveDateLine(cityName){
+  var d = new Date();
+  var week = ['日','一','二','三','四','五','六'][d.getDay()];
+  var m = d.getMonth() + 1;
+  var day = d.getDate();
+  var h = d.getHours();
+  var min = (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+  var sec = (d.getSeconds() < 10 ? '0' : '') + d.getSeconds();
+  var period = h < 6 ? '凌晨' : (h < 12 ? '上午' : (h === 12 ? '中午' : (h < 18 ? '下午' : '晚上')));
+  var h12 = h % 12 || 12;
+  return m + ' 月 ' + day + ' 日星期' + week + ' · ' + period + ' ' + h12 + ':' + min + ':' + sec + ' · ' + cityName;
+}
+function toOfficialCityName(name){
+  return name.replace(/^台/, '臺');
+}
 
 var ICONS = {
   book:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
@@ -34,7 +57,6 @@ var SCENARIOS = [
       ['sun','出門前擦防曬','步行到捷運站約 8 分鐘，出門前先擦好。']
     ],
     timeline:[
-      ['07:42','現在','準備出門，清單確認中','next'],
       ['08:12','出發','捷運 + 步行，約 38 分鐘',''],
       ['09:00','第一堂課','專題討論，記得帶筆電',''],
       ['12:10','午餐','與同學約在學餐',''],
@@ -55,7 +77,6 @@ var SCENARIOS = [
       ['bell','提早 5 分鐘到會議室','先測試投影設備，避免簡報出狀況。']
     ],
     timeline:[
-      ['07:42','現在','準備出門，清單確認中','next'],
       ['08:55','出發','開車約 25 分鐘，路況順暢',''],
       ['09:30','抵達公司','先整理週會資料',''],
       ['10:00','部門週會','報告專題進度',''],
@@ -76,7 +97,6 @@ var SCENARIOS = [
       ['bell','運動前先熱身 10 分鐘','避免拉傷，結束後記得收操。']
     ],
     timeline:[
-      ['07:42','現在','準備出門，清單確認中','next'],
       ['08:02','出發','騎機車約 18 分鐘',''],
       ['08:30','開始運動','河濱公園，預計 1 小時',''],
       ['09:45','補充水分','附近便利商店買電解質飲料',''],
@@ -97,7 +117,6 @@ var SCENARIOS = [
       ['bell','提早 10 分鐘抵達','先到先等，印象加分。']
     ],
     timeline:[
-      ['07:42','現在','慢慢準備，時間很充裕','next'],
       ['11:12','出發','捷運 + 步行，約 38 分鐘',''],
       ['12:00','午餐約會','信義區餐廳，已訂位',''],
       ['14:30','看電影','室內行程，慢慢逛',''],
@@ -118,7 +137,6 @@ var SCENARIOS = [
       ['bell','出門前檢查瓦斯與插座','旅行兩天，安全檢查不能省。']
     ],
     timeline:[
-      ['07:42','現在','最後檢查行李中','next'],
       ['09:25','出發','公車約 45 分鐘到台北車站',''],
       ['10:20','抵達車站','先買早餐再進月台',''],
       ['10:40','火車出發','自強號，座位 7 車 12 號',''],
@@ -139,7 +157,6 @@ var SCENARIOS = [
       ['bell','提早 10 分鐘報到','熱門時段人多，早到早看。']
     ],
     timeline:[
-      ['07:42','現在','準備出門，清單確認中','next'],
       ['08:32','出發','騎機車約 18 分鐘',''],
       ['09:00','診所報到','記得帶健保卡',''],
       ['09:40','領藥','藥局在診所隔壁',''],
@@ -160,7 +177,6 @@ var SCENARIOS = [
       ['bell','先買常溫、最後買冷凍','冷凍食品不會退冰。']
     ],
     timeline:[
-      ['07:42','現在','確認購物清單中','next'],
       ['09:25','出發','開車約 25 分鐘',''],
       ['10:00','抵達賣場','避開中午人潮',''],
       ['11:15','結帳回家','冷凍食品最後拿',''],
@@ -181,7 +197,6 @@ var SCENARIOS = [
       ['bell','搭捷運不要開車','聚餐可能小酌，安全第一。']
     ],
     timeline:[
-      ['07:42','現在','白天先忙自己的事','next'],
       ['17:42','出發','捷運 + 步行，約 38 分鐘',''],
       ['18:30','朋友聚餐','中山站餐酒館，已訂位',''],
       ['21:00','散步續攤','附近散步續攤',''],
@@ -270,7 +285,10 @@ var state = {
   editingId: null,
   locationId: (stored && lookupCity(stored.locationId)) ? stored.locationId : 'taipei',
   restoredLocation: !!(stored && lookupCity(stored.locationId)),
-  airAqi: 82 /* 建議邏輯預覽值，非即時資料；連接環境部 API 後改由測站資料帶入 */
+  weather: null,
+  airLive: null,
+  airAqi: 82,
+  isAirPreview: false
 };
 if (stored && stored.scenarioId){
   for (var si = 0; si < SCENARIOS.length; si++){
@@ -317,6 +335,98 @@ function toast(msg){
   var t = $('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
+}
+
+/* ---------- 中央氣象署 & 環境部即時 API ---------- */
+function renderWeatherBox(){
+  var box = $('wxBox');
+  if (!box) return;
+  if (!state.weather){
+    box.innerHTML = '正在讀取中央氣象署預報資料…';
+    return;
+  }
+  var w = state.weather;
+  box.innerHTML =
+    '<div style="font-size:18px;font-weight:900;color:var(--ink);margin-bottom:4px;">' +
+      escapeHtml(w.wx) + ' · ' + w.minT + '°C ～ ' + w.maxT + '°C' +
+    '</div>' +
+    '<div style="font-size:13.5px;color:var(--muted);">' +
+      '降雨機率 <b style="color:var(--teal-deep);">' + w.pop + '%</b> · 舒適度：' + escapeHtml(w.ci) +
+    '</div>';
+}
+
+function fetchOfficialApis(){
+  var city = currentCity();
+  var officialCity = toOfficialCityName(city.name);
+
+  if (CWA_API_KEY.indexOf('在這裡貼上') >= 0 || MOENV_API_KEY.indexOf('在這裡貼上') >= 0){
+    $('wxBox').textContent = '請先在 script.js 最上方填入氣象署與環境部 API Key。';
+    $('aqApiTag').textContent = '尚未填入 API Key';
+    return;
+  }
+
+  $('wxBox').textContent = '正在更新' + city.name + '即時氣象…';
+  $('aqApiTag').textContent = '環境部 AQI · 讀取中';
+
+  var cwaUrl = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001' +
+    '?Authorization=' + encodeURIComponent(CWA_API_KEY) +
+    '&locationName=' + encodeURIComponent(officialCity);
+
+  var moenvUrl = 'https://data.moenv.gov.tw/api/v2/aqx_p_432' +
+    '?format=json&limit=1000&api_key=' + encodeURIComponent(MOENV_API_KEY);
+
+  Promise.all([
+    fetch(cwaUrl).then(function(r){ if (!r.ok) throw new Error('CWA'); return r.json(); }),
+    fetch(moenvUrl).then(function(r){ if (!r.ok) throw new Error('MOENV'); return r.json(); })
+  ]).then(function(res){
+    var cwaData = res[0];
+    var moenvData = res[1];
+
+    /* 1. 解析中央氣象署預報 */
+    var locs = cwaData && cwaData.records && cwaData.records.location;
+    if (Array.isArray(locs) && locs.length > 0){
+      var elMap = {};
+      locs[0].weatherElement.forEach(function(el){
+        elMap[el.elementName] = el.time[0].parameter;
+      });
+      state.weather = {
+        wx: elMap.Wx ? elMap.Wx.parameterName : '多雲',
+        pop: elMap.PoP ? +elMap.PoP.parameterName : 0,
+        minT: elMap.MinT ? +elMap.MinT.parameterName : 20,
+        maxT: elMap.MaxT ? +elMap.MaxT.parameterName : 26,
+        ci: elMap.CI ? elMap.CI.parameterName : '舒適'
+      };
+      renderWeatherBox();
+    }
+
+    /* 2. 解析環境部 AQI（篩選該縣市有效測站） */
+    var records = moenvData && moenvData.records;
+    if (Array.isArray(records)){
+      var stations = records.filter(function(r){
+        return r.county === officialCity && r.aqi !== '' && !isNaN(+r.aqi);
+      });
+      if (stations.length > 0){
+        var st = stations[0];
+        state.airLive = {
+          aqi: Math.round(+st.aqi),
+          pm25: st['pm2.5'] || '--',
+          pm10: st.pm10 || '--',
+          pollutant: st.pollutant || '無',
+          station: st.sitename || '測站',
+          publishtime: st.publishtime || ''
+        };
+        state.isAirPreview = false;
+        state.airAqi = state.airLive.aqi;
+      }
+    }
+
+    renderAirQuality();
+    updateCalc();
+  }).catch(function(err){
+    console.error(err);
+    $('wxBox').textContent = '官方 API 連線失敗，請檢查 API Key 是否正確或稍後再試。';
+    $('aqApiTag').textContent = '環境部 AQI · 連線異常';
+  });
 }
 
 /* ---------- 情境中心 ---------- */
@@ -412,9 +522,10 @@ function renderTimeline(){
   sortSchedule(list);
   $('scheduleScenarioTag').textContent = state.scn.label + '情境';
   $('scheduleEmpty').hidden = list.length > 0;
+  var nowMins = getNowMinutes();
   var nextIdx = -1;
   for (var i = 0; i < list.length; i++){
-    if (parseTime(list[i].time) >= NOW){ nextIdx = i; break; }
+    if (parseTime(list[i].time) >= nowMins){ nextIdx = i; break; }
   }
   $('timelineEl').innerHTML = list.map(function(e, idx){
     var isNext = idx === nextIdx;
@@ -515,7 +626,6 @@ $('scheduleForm').addEventListener('submit', function(e){
     : '行程已更新，但此瀏覽器不允許本地儲存，重新整理後會還原。');
 });
 
-
 /* ---------- 天氣地點：下拉選單＋自動定位＋記住上次地點 ---------- */
 function renderLocationCard(){
   var city = currentCity();
@@ -526,14 +636,15 @@ function renderLocationCard(){
     }).join('');
   }
   sel.value = city.id;
-  $('dateLine').textContent = '12 月 10 日星期四 · 上午 7:42 · ' + city.name;
+  $('dateLine').textContent = formatLiveDateLine(city.name);
   if (!$('wxStatus').textContent){
     $('wxStatus').textContent = state.restoredLocation
       ? '已顯示上次選擇的地點，下次打開也會記住。'
       : '選好地點後會記在此瀏覽器，下次打開自動顯示。';
   }
 }
-/* ---------- 空氣品質：環境部 AQI 分級與出門建議（預覽，未連接 API） ---------- */
+
+/* ---------- 空氣品質：環境部 AQI 分級與出門建議 ---------- */
 var AQI_LEVELS = [
   { max:50,       id:'good',      label:'良好',
     advice:'空氣清新，正常出門就好，戶外運動也適合。',
@@ -585,15 +696,22 @@ function airShortText(){
 }
 function renderTodayBrief(){
   var level = aqiLevel(state.airAqi);
+  var wxText = currentCity().name + '，讀取預報中';
+  if (state.weather){
+    var umbrellaTip = (/雨|雷/.test(state.weather.wx) || state.weather.pop >= 40) ? '，記得帶傘' : '';
+    wxText = currentCity().name + ' ' + state.weather.wx + '（' + state.weather.minT + '~' + state.weather.maxT + '°C，降雨 ' + state.weather.pop + '%）' + umbrellaTip;
+  }
+  var aqTag = state.isAirPreview ? 'AQI 預覽 ' : 'AQI ';
   $('todayBrief').innerHTML =
-    '<b>今日建議</b>　天氣：' + currentCity().name + '，出門前留意預報、備把傘；' +
-    '空氣：' + level.label + '（AQI 預覽 ' + state.airAqi + '），' + airShortText() + '；' +
+    '<b>今日建議</b> 天氣：' + wxText + '；' +
+    '空氣：' + level.label + '（' + aqTag + state.airAqi + '），' + airShortText() + '；' +
     '穿搭：' + state.scn.outfit[0][1] + '。';
 }
 function renderAirQuality(){
   var level = aqiLevel(state.airAqi);
   $('air').setAttribute('data-level', level.id);
-  $('aqCity').textContent = currentCity().name + ' · 依目前選擇地點';
+  var stLabel = (state.airLive && state.airLive.station) ? (' · ' + state.airLive.station + '測站') : '';
+  $('aqCity').textContent = currentCity().name + stLabel + (state.isAirPreview ? '（拖動預覽中）' : '');
   $('aqNum').textContent = state.airAqi;
   $('aqLevel').textContent = level.label;
   $('aqAdviceTitle').textContent = state.scn.id === 'sport' ? '出門建議（運動情境）' : '出門建議';
@@ -601,19 +719,37 @@ function renderAirQuality(){
   $('aqMarker').style.left = (Math.min(state.airAqi, 350) / 350 * 100) + '%';
   $('aqRange').value = state.airAqi;
   $('aqRangeVal').textContent = state.airAqi;
+
+  if (state.isAirPreview){
+    $('aqApiTag').textContent = '環境部 AQI · 預覽模式';
+  } else if (state.airLive){
+    $('aqApiTag').textContent = '環境部 AQI · 即時';
+  }
+
+  if (state.airLive){
+    $('aqPm25').innerHTML = state.airLive.pm25 + ' <small>µg/m³</small>';
+    $('aqPm10').innerHTML = state.airLive.pm10 + ' <small>µg/m³</small>';
+    $('aqPollutant').textContent = state.airLive.pollutant;
+    $('aqStation').textContent = state.airLive.station;
+    if (state.airLive.publishtime){
+      $('aqNote').textContent = '環境部測站發布時間：' + state.airLive.publishtime + '（拖動下方滑桿可模擬不同數值建議）。';
+    }
+  }
+
   updateAirAction();
   renderTodayBrief();
   updateCalc();
 }
 $('aqRange').addEventListener('input', function(){
   state.airAqi = +this.value;
+  state.isAirPreview = true;
   renderAirQuality();
 });
 $('aqActionBtn').addEventListener('click', function(){
   var level = aqiLevel(state.airAqi);
   state.items.push({
     name:'口罩',
-    why:'AQI 預覽值 ' + state.airAqi + '（' + level.label + '），出門戴著',
+    why:'AQI ' + state.airAqi + '（' + level.label + '），出門戴著',
     src:'空氣', done:false
   });
   renderChecklist();
@@ -635,6 +771,7 @@ $('citySelect').addEventListener('change', function(){
   var saved = saveStored();
   renderLocationCard();
   renderAirQuality();
+  fetchOfficialApis();
   $('wxStatus').textContent = '已切換到' + currentCity().name +
     (saved ? '，下次打開會記住這個地點。'
            : '，但此瀏覽器不允許本地儲存，下次打開會回到預設地點。');
@@ -669,6 +806,7 @@ $('locateBtn').addEventListener('click', function(){
     var saved = saveStored();
     renderLocationCard();
     renderAirQuality();
+    fetchOfficialApis();
     $('wxStatus').textContent = (nearestDist > 200
       ? '你目前不在台灣附近，已選最接近的' + nearest.name + '。'
       : '已定位到' + nearest.name + '附近。') +
@@ -693,12 +831,13 @@ function updateCalc(){
   $('calcNote').textContent = '車程約 ' + travel + ' 分鐘，預留 ' + buffer + ' 分鐘緩衝，' + fmt(arrive) + ' 準時抵達。';
   $('departTime').textContent = fmt(depart);
   $('statDepart').textContent = fmt(depart);
-  var diff = depart - NOW;
+  var diff = depart - getNowMinutes();
   $('departCd').textContent = diff > 0 ? '還有 ' + diff + ' 分鐘' :
     (diff === 0 ? '就是現在，出發！' : '已超過建議時間 ' + (-diff) + ' 分鐘');
+  var aqTag = state.isAirPreview ? 'AQI 預覽 ' : 'AQI ';
   $('departNote').textContent = '前往' + state.scn.dest + '，' + state.scn.mode +
     '約 ' + travel + ' 分鐘。空氣' + aqiLevel(state.airAqi).label +
-    '（AQI 預覽 ' + state.airAqi + '），' + airShortText() +
+    '（' + aqTag + state.airAqi + '），' + airShortText() +
     '。出發前記得再確認一次清單。';
 }
 $('arriveInput').addEventListener('input', updateCalc);
@@ -779,20 +918,31 @@ function askBot(q){
   if (/(空氣|AQI|空品|口罩)/i.test(q)){
     setTimeout(function(){
       var level = aqiLevel(state.airAqi);
-      addMsg('目前畫面上的 AQI 預覽值是 ' + state.airAqi + '（' + level.label + '），還不是環境部的即時資料。依這個數值，' + airAdviceText(), 'bot');
+      var prefix = state.airLive && !state.isAirPreview
+        ? currentCity().name + '（' + state.airLive.station + '測站）即時 AQI 為 ' + state.airAqi + '（' + level.label + '），PM2.5 為 ' + state.airLive.pm25 + ' µg/m³。'
+        : '目前畫面上的 AQI 預覽值為 ' + state.airAqi + '（' + level.label + '）。';
+      addMsg(prefix + airAdviceText(), 'bot');
     }, 450);
     return;
   }
   if (/(下雨|雨傘|天氣)/.test(q)){
     setTimeout(function(){
-      addMsg('我目前沒有天氣資料可以查，沒辦法確認會不會下雨。出門前可以先看一下氣象預報，包包裡備一把折疊傘比較安心。', 'bot');
+      if (!state.weather){
+        addMsg('目前尚未取得中央氣象署預報資料，請確認 API Key 是否已設定，出門前包包裡先備一把折疊傘比較安心。', 'bot');
+        return;
+      }
+      var rainTip = (/雨|雷/.test(state.weather.wx) || state.weather.pop >= 40)
+        ? '降雨機率偏高，出門務必記得帶雨傘！'
+        : '降雨機率不高，不過隨身放把折疊傘依然最安心。';
+      addMsg('依中央氣象署預報，' + currentCity().name + '目前「' + state.weather.wx + '」，氣溫 ' + state.weather.minT + '～' + state.weather.maxT + '°C，降雨機率 ' + state.weather.pop + '%。' + rainTip, 'bot');
     }, 450);
     return;
   }
   if (/(穿|衣服|穿搭)/.test(q)){
     setTimeout(function(){
       var first = state.scn.outfit[0];
-      addMsg('依「'+state.scn.label+'」情境，建議：'+first[1]+'。'+first[2]+'出門前再依當天天氣調整就好。', 'bot');
+      var wxTip = state.weather ? '今天' + currentCity().name + '氣溫約 ' + state.weather.minT + '～' + state.weather.maxT + '°C（' + state.weather.ci + '），' : '';
+      addMsg('依「'+state.scn.label+'」情境，建議：'+first[1]+'。'+wxTip+first[2], 'bot');
     }, 450);
     return;
   }
@@ -836,6 +986,19 @@ $('chatForm').addEventListener('submit', function(e){
   askBot(v);
 });
 
+/* ---------- 即時時鐘每秒更新 ---------- */
+var lastMinute = -1;
+setInterval(function(){
+  $('dateLine').textContent = formatLiveDateLine(currentCity().name);
+  var nowMins = getNowMinutes();
+  if (nowMins !== lastMinute){
+    lastMinute = nowMins;
+    renderTimeline();
+    updateCalc();
+  }
+}, 1000);
+
 /* ---------- init ---------- */
 selectScenario(state.scn, false);
+fetchOfficialApis();
 addMsg('早安！我是你的出門管家。今天去「'+state.scn.label+'」的清單已經準備好了，今日行程可以自己新增、修改，會存在此瀏覽器；也可以直接叫我幫你排。', 'bot');
