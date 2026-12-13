@@ -373,60 +373,65 @@ function fetchOfficialApis(){
     '&locationName=' + encodeURIComponent(officialCity);
 
   var moenvUrl = 'https://data.moenv.gov.tw/api/v2/aqx_p_432' +
-    '?format=json&limit=1000&api_key=' + encodeURIComponent(MOENV_API_KEY);
+    '?format=json&limit=100&api_key=' + encodeURIComponent(MOENV_API_KEY);
 
-  Promise.all([
-    fetch(cwaUrl).then(function(r){ if (!r.ok) throw new Error('CWA'); return r.json(); }),
-    fetch(moenvUrl).then(function(r){ if (!r.ok) throw new Error('MOENV'); return r.json(); })
-  ]).then(function(res){
-    var cwaData = res[0];
-    var moenvData = res[1];
-
-    /* 1. 解析中央氣象署預報 */
-    var locs = cwaData && cwaData.records && cwaData.records.location;
-    if (Array.isArray(locs) && locs.length > 0){
-      var elMap = {};
-      locs[0].weatherElement.forEach(function(el){
-        elMap[el.elementName] = el.time[0].parameter;
-      });
-      state.weather = {
-        wx: elMap.Wx ? elMap.Wx.parameterName : '多雲',
-        pop: elMap.PoP ? +elMap.PoP.parameterName : 0,
-        minT: elMap.MinT ? +elMap.MinT.parameterName : 20,
-        maxT: elMap.MaxT ? +elMap.MaxT.parameterName : 26,
-        ci: elMap.CI ? elMap.CI.parameterName : '舒適'
-      };
-      renderWeatherBox();
-    }
-
-    /* 2. 解析環境部 AQI（篩選該縣市有效測站） */
-    var records = moenvData && moenvData.records;
-    if (Array.isArray(records)){
-      var stations = records.filter(function(r){
-        return r.county === officialCity && r.aqi !== '' && !isNaN(+r.aqi);
-      });
-      if (stations.length > 0){
-        var st = stations[0];
-        state.airLive = {
-          aqi: Math.round(+st.aqi),
-          pm25: st['pm2.5'] || '--',
-          pm10: st.pm10 || '--',
-          pollutant: st.pollutant || '無',
-          station: st.sitename || '測站',
-          publishtime: st.publishtime || ''
+  /* 1. 獨立抓取中央氣象署預報 */
+  fetch(cwaUrl)
+    .then(function(r){ if (!r.ok) throw new Error('CWA ' + r.status); return r.json(); })
+    .then(function(cwaData){
+      var locs = cwaData && cwaData.records && cwaData.records.location;
+      if (Array.isArray(locs) && locs.length > 0){
+        var elMap = {};
+        locs[0].weatherElement.forEach(function(el){
+          elMap[el.elementName] = el.time[0].parameter;
+        });
+        state.weather = {
+          wx: elMap.Wx ? elMap.Wx.parameterName : '多雲',
+          pop: elMap.PoP ? +elMap.PoP.parameterName : 0,
+          minT: elMap.MinT ? +elMap.MinT.parameterName : 20,
+          maxT: elMap.MaxT ? +elMap.MaxT.parameterName : 26,
+          ci: elMap.CI ? elMap.CI.parameterName : '舒適'
         };
-        state.isAirPreview = false;
-        state.airAqi = state.airLive.aqi;
+        renderWeatherBox();
+        renderTodayBrief();
       }
-    }
+    })
+    .catch(function(err){
+      console.error('氣象署錯誤:', err);
+      $('wxBox').textContent = '氣象署連線失敗，請檢查 API Key。';
+    });
 
-    renderAirQuality();
-    updateCalc();
-  }).catch(function(err){
-    console.error(err);
-    $('wxBox').textContent = '官方 API 連線失敗，請檢查 API Key 是否正確或稍後再試。';
-    $('aqApiTag').textContent = '環境部 AQI · 連線異常';
-  });
+  /* 2. 獨立抓取環境部 AQI */
+  fetch(moenvUrl)
+    .then(function(r){ if (!r.ok) throw new Error('MOENV ' + r.status); return r.json(); })
+    .then(function(moenvData){
+      var records = moenvData && moenvData.records;
+      if (Array.isArray(records)){
+        var stations = records.filter(function(r){
+          return r.county === officialCity && r.aqi && !isNaN(+r.aqi);
+        });
+        if (stations.length > 0){
+          var st = stations[0];
+          state.airLive = {
+            aqi: Math.round(+st.aqi),
+            pm25: st['pm2.5'] || '0',
+            pm10: st.pm10 || '0',
+            pollutant: (st.pollutant && st.pollutant.trim()) ? st.pollutant : '無（空氣良好）',
+            station: st.sitename || '測站',
+            publishtime: st.publishtime || ''
+          };
+          state.isAirPreview = false;
+          state.airAqi = state.airLive.aqi;
+          renderAirQuality();
+        } else {
+          $('aqApiTag').textContent = '環境部 AQI · 該縣市暫無測站資料';
+        }
+      }
+    })
+    .catch(function(err){
+      console.error('環境部錯誤:', err);
+      $('aqApiTag').textContent = '環境部 AQI · 連線失敗';
+    });
 }
 
 /* ---------- 情境中心 ---------- */
