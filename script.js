@@ -390,9 +390,12 @@ function fetchOfficialApis(){
       .catch(function(){ setText('wxBox', '氣象署連線失敗，請檢查 API Key。'); });
   }
 
-  /* 環境部 AQI 抓取（若被 GitHub Pages CORS 阻擋則自動秒切備援通道） */
+  /* 環境部 AQI 抓取（超過 3 秒無回應或被擋，立即切換備援） */
   setText('aqApiTag', '環境部 AQI · 讀取中');
+  var fallbackDone = false;
   var fallbackAir = function(){
+    if (fallbackDone) return;
+    fallbackDone = true;
     var backupUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' +
       city.lat + '&longitude=' + city.lon + '&current=us_aqi,pm2_5,pm10';
     fetch(backupUrl).then(function(r){ return r.json(); }).then(function(d){
@@ -410,6 +413,8 @@ function fetchOfficialApis(){
         renderAirQuality();
         setText('aqApiTag', '環境空品 · 即時');
       }
+    }).catch(function(){
+      setText('aqApiTag', '空品連線異常');
     });
   };
 
@@ -418,10 +423,15 @@ function fetchOfficialApis(){
     return;
   }
 
+  /* 設定 3 秒超時保護，避免卡在讀取中 */
+  var timer = setTimeout(fallbackAir, 3000);
+
   var moenvUrl = 'https://data.moenv.gov.tw/api/v2/aqx_p_432?format=json&limit=100&api_key=' + encodeURIComponent(MOENV_API_KEY);
   fetch(moenvUrl)
     .then(function(r){ if (!r.ok) throw new Error('MOENV ' + r.status); return r.json(); })
     .then(function(moenvData){
+      clearTimeout(timer);
+      if (fallbackDone) return;
       var records = moenvData && moenvData.records;
       var stations = Array.isArray(records) ? records.filter(function(r){
         return r.county === officialCity && r.aqi && !isNaN(+r.aqi);
@@ -443,7 +453,10 @@ function fetchOfficialApis(){
         fallbackAir();
       }
     })
-    .catch(function(){ fallbackAir(); });
+    .catch(function(){
+      clearTimeout(timer);
+      fallbackAir();
+    });
 }
 
 /* ---------- 情境中心 ---------- */
