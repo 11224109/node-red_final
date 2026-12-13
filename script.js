@@ -856,6 +856,14 @@ $('locateBtn').addEventListener('click', function(){
 });
 
 /* ---------- 出發規劃 ---------- */
+function formatDuration(totalMins){
+  var h = Math.floor(totalMins / 60);
+  var m = totalMins % 60;
+  if (h > 0 && m > 0) return h + ' 小時 ' + m + ' 分鐘';
+  if (h > 0) return h + ' 小時';
+  return m + ' 分鐘';
+}
+
 function updateCalc(){
   var arrive = parseTime($('arriveInput').value || state.scn.arrive);
   var travel = +$('transportSelect').value;
@@ -867,14 +875,15 @@ function updateCalc(){
   setText('departTime', fmt(depart));
   setText('statDepart', fmt(depart));
   var diff = depart - getNowMinutes();
-  setText('departCd', diff > 0 ? '還有 ' + diff + ' 分鐘' :
-    (diff === 0 ? '就是現在，出發！' : '已超過建議時間 ' + (-diff) + ' 分鐘'));
+  setText('departCd', diff > 0 ? '還有 ' + formatDuration(diff) :
+    (diff === 0 ? '就是現在，出發！' : '已超過建議時間 ' + formatDuration(-diff)));
   var aqTag = state.isAirPreview ? 'AQI 預覽 ' : 'AQI ';
   setText('departNote', '前往' + state.scn.dest + '，' + state.scn.mode +
     '約 ' + travel + ' 分鐘。空氣' + aqiLevel(state.airAqi).label +
     '（' + aqTag + state.airAqi + '），' + airShortText() +
     '。出發前記得再確認一次清單。');
 }
+
 $('arriveInput').addEventListener('input', updateCalc);
 $('transportSelect').addEventListener('change', updateCalc);
 $('bufferRange').addEventListener('input', updateCalc);
