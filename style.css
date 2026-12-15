@@ -1,4 +1,4 @@
-/* 智慧出門隨身管家 — style.css 更新 */
+/* 智慧出門隨身管家 — style.css */
   :root{
     --bg:#e9f0ec; --bg2:#dce9e2; --card:#ffffff; --card2:#f4f8f5;
     --ink:#13211c; --muted:#5b6f67; --line:#d7e2db;
@@ -221,22 +221,38 @@
   .sec-head h2{font-family:"Noto Serif TC",serif;font-size:26px;margin:0}
   .sec-head p{margin:6px 0 0;color:var(--muted);line-height:1.65;max-width:48em}
 
-  /* scenario grid */
+  /* 新增自訂情境表單 */
+  .new-scn-form{margin-bottom:18px;border:2px solid var(--teal)}
+  .new-scn-form[hidden]{display:none}
+  .nsf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  @media(max-width:860px){.nsf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:540px){.nsf-grid{grid-template-columns:minmax(0,1fr)}}
+
+  /* scenario grid（含自訂情境刪除鈕） */
   .scenarios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
   @media(max-width:900px){.scenarios{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .scn-card-wrap{position:relative;display:flex}
   .scn{
-    text-align:left;background:var(--card);border:2px solid var(--line);border-radius:var(--radius);
+    width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:var(--radius);
     padding:20px;min-height:132px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,transform .15s;
   }
   .scn:hover{transform:translateY(-2px)}
   .scn .ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--teal-soft);color:var(--teal)}
-  .scn:nth-child(4n+2) .ic{background:var(--coral-soft);color:var(--coral)}
-  .scn:nth-child(4n+3) .ic{background:var(--amber-soft);color:var(--amber)}
-  .scn:nth-child(4n) .ic{background:var(--blue-soft);color:var(--blue)}
-  .scn b{font-size:18px}
+  .scn-card-wrap:nth-child(4n+2) .scn .ic{background:var(--coral-soft);color:var(--coral)}
+  .scn-card-wrap:nth-child(4n+3) .scn .ic{background:var(--amber-soft);color:var(--amber)}
+  .scn-card-wrap:nth-child(4n) .scn .ic{background:var(--blue-soft);color:var(--blue)}
+  .scn b{font-size:18px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .scn .custom-badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--amber-soft);color:var(--amber)}
   .scn span{color:var(--muted);font-size:13.5px;line-height:1.55}
   .scn[aria-pressed="true"]{border-color:var(--teal);background:var(--teal-soft)}
   .scn[aria-pressed="true"] span{color:var(--ink)}
+  .del-scn-btn{
+    position:absolute;top:12px;right:12px;z-index:2;
+    width:28px;height:28px;border-radius:50%;border:1px solid var(--line);
+    background:var(--card);color:var(--muted);font-size:12px;font-weight:900;
+    display:grid;place-items:center;
+  }
+  .del-scn-btn:hover{border-color:var(--coral);background:var(--coral-soft);color:var(--coral)}
 
   /* main grid（清單 + 穿搭） */
   .main-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr);gap:18px;align-items:start}
@@ -249,9 +265,13 @@
   .progress-row .pt b{font-size:17px}
   .progress-row .pt p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.55}
 
+  /* 清單項目（支援逐項刪除） */
   .checklist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+  .checklist li{
+    display:flex;align-items:stretch;gap:8px;
+  }
   .item{
-    width:100%;display:flex;align-items:center;gap:14px;text-align:left;
+    flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;
     background:var(--card2);border:1.5px solid var(--line);border-radius:16px;padding:13px 16px;min-height:58px;
   }
   .item .box{width:28px;height:28px;border-radius:9px;border:2px solid var(--muted);flex:none;display:grid;place-items:center;color:transparent;transition:.15s}
@@ -262,6 +282,13 @@
   .item.done{opacity:.62}
   .item.done .box{background:var(--teal);border-color:var(--teal);color:#fff}
   .item.done .name{text-decoration:line-through}
+  .del-item-btn{
+    flex:none;border:1.5px solid var(--line);background:var(--card2);
+    border-radius:14px;padding:0 13px;min-height:58px;
+    font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap;
+    transition:.15s;
+  }
+  .del-item-btn:hover{border-color:var(--coral);background:var(--coral-soft);color:var(--coral)}
   @media(max-width:560px){.item .src{display:none}}
 
   .add-row{display:flex;gap:10px;margin-top:16px}
@@ -527,7 +554,7 @@
   @media(max-width:640px){.sf-grid-3{grid-template-columns:minmax(0,1fr)}}
   .sf-field{margin-bottom:12px}
   .sf-field label{display:block;font-weight:700;font-size:13.5px;margin-bottom:7px}
-  .sf-field input{
+  .sf-field input,.sf-field select{
     width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:13px;
     padding:0 12px;background:var(--card);font-size:14.5px;min-width:0;
   }
