@@ -1,8 +1,8 @@
 /* 智慧出門隨身管家 — script.js
    整合：
-   1. 互動地圖選點 + 常用地點快捷膠囊 + 輸入即時下拉補全（Autocomplete）
-   2. 今日行程甘特時段色塊 + 行程空檔自動計算 + 即時時間紅線（Now Line）
-   3. 即時時間、氣象署/環境部 API、多運具時分比較與倒推比例尺 */
+   1. Google Maps 風格地圖搜尋跳轉 (flyTo) + 點選設為起訖點
+   2. 「大眾交通工具」合併捷運與公車，背後依距離與都會圈智慧算出捷運、公車、火車、高鐵等可到達方式供選擇
+   3. 常用地點快捷膠囊 + 今日行程甘特時段、空檔計算與即時時間紅線 */
 
 var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
 var MOENV_API_KEY = '1911cdd6-6252-49b9-a508-2de801230978';
@@ -51,30 +51,30 @@ var ICONS = {
   check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 };
 
-/* 情境資料（timeline 支援 [開始時間, 結束時間, 標題, 備註]） */
+/* 情境資料（大眾交通工具統一為 transit，並預設對應子方案） */
 var SCENARIOS = [
   { id:'school', label:'上學', icon:'book', desc:'筆電、課本、學生證一次帶齊',
-    dest:'學校教室', arrive:'09:00', travel:38, modeKey:'mrt', mode:'捷運 + 步行',
+    dest:'學校教室', arrive:'09:00', travel:38, modeKey:'transit', transitSubId:'mrt', mode:'大眾交通工具',
     summary:'<b>9 點有課</b>，清單都幫你列好了，<b>8:12 前出門</b>最剛好。',
     items:[
-      ['手機','出門必備','情境'],['錢包與悠遊卡','搭捷運要用','情境'],['鑰匙','回家開門','情境'],
+      ['手機','出門必備','情境'],['錢包與悠遊卡','搭大眾運輸要用','情境'],['鑰匙','回家開門','情境'],
       ['筆電與充電器','今天有專題討論','情境'],['課本與筆記本','上午兩堂課','情境'],['學生證','進圖書館要刷卡','情境'],
       ['折疊傘','備著，臨時下雨不慌','情境'],['水壺','教室飲水機可裝水','情境']
     ],
     outfit:[
       ['shirt','短袖加薄外套','教室冷氣強，外套隨身帶著。'],
       ['umbrella','折疊傘放書包側袋','拿取方便，臨時下雨不慌。'],
-      ['sun','出門前擦防曬','步行到捷運站約 8 分鐘，出門前先擦好。']
+      ['sun','出門前擦防曬','步行到車站約 8 分鐘，出門前先擦好。']
     ],
     timeline:[
-      ['08:12','08:50','出發通勤','捷運 + 步行，約 38 分鐘'],
+      ['08:12','08:50','出發通勤','大眾交通工具，約 38 分鐘'],
       ['09:00','12:00','上午課程','專題討論，記得帶筆電'],
       ['12:10','13:10','午餐時間','與同學約在學餐'],
-      ['17:30','18:10','放學回家','搭捷運回家']
+      ['17:30','18:10','放學回家','搭大眾交通工具回家']
     ]
   },
   { id:'work', label:'上班', icon:'briefcase', desc:'識別證、筆電、會議資料',
-    dest:'公司辦公室', arrive:'09:30', travel:25, modeKey:'car', mode:'開車',
+    dest:'公司辦公室', arrive:'09:30', travel:25, modeKey:'car', transitSubId:'mrt', mode:'開車',
     summary:'<b>10 點有週會</b>，資料記得帶齊，<b>8:55 前出門</b>即可。',
     items:[
       ['手機','出門必備','情境'],['錢包','出門必備','情境'],['鑰匙','回家開門','情境'],
@@ -94,7 +94,7 @@ var SCENARIOS = [
     ]
   },
   { id:'sport', label:'運動', icon:'dumbbell', desc:'水壺、毛巾、換洗衣物',
-    dest:'河濱公園', arrive:'08:30', travel:18, modeKey:'moto', mode:'騎機車',
+    dest:'河濱公園', arrive:'08:30', travel:18, modeKey:'moto', transitSubId:'bus', mode:'騎機車',
     summary:'記得補水和熱身，<b>8:02 前出門</b>剛好。',
     items:[
       ['手機','出門必備','情境'],['鑰匙','回家開門','情境'],['運動水壺','至少帶 700ml','情境'],
@@ -114,7 +114,7 @@ var SCENARIOS = [
     ]
   },
   { id:'date', label:'約會', icon:'heart', desc:'穿搭、訂位、提早出門',
-    dest:'信義區餐廳', arrive:'12:00', travel:38, modeKey:'mrt', mode:'捷運 + 步行',
+    dest:'信義區餐廳', arrive:'12:00', travel:38, modeKey:'transit', transitSubId:'mrt', mode:'大眾交通工具',
     summary:'餐廳已訂位，建議<b>11:12 前出門</b>，提早到不慌張。',
     items:[
       ['手機','出門必備','情境'],['錢包','出門必備','情境'],['鑰匙','回家開門','情境'],
@@ -127,14 +127,14 @@ var SCENARIOS = [
       ['bell','提早 10 分鐘抵達','先到先等，印象加分。']
     ],
     timeline:[
-      ['11:12','11:50','搭捷運出發','捷運 + 步行，約 38 分鐘'],
+      ['11:12','11:50','出發前往約會','大眾交通工具，約 38 分鐘'],
       ['12:00','13:45','午餐約會','信義區餐廳，已訂位'],
       ['14:30','16:40','看電影','室內行程，慢慢逛'],
-      ['17:00','17:40','搭捷運回家','結束美好的一天']
+      ['17:00','17:40','搭車回家','結束美好的一天']
     ]
   },
   { id:'travel', label:'旅行', icon:'suitcase', desc:'證件、行李、充電器全檢',
-    dest:'台北車站', arrive:'10:20', travel:45, modeKey:'bus', mode:'公車',
+    dest:'台北車站', arrive:'10:20', travel:45, modeKey:'transit', transitSubId:'bus', mode:'大眾交通工具',
     summary:'今天出發去旅行，火車 <b>10:40 開</b>，<b>9:25 前出門</b>最保險。',
     items:[
       ['手機','出門必備','情境'],['錢包與證件','身分證、健保卡','情境'],['鑰匙','確認門窗都鎖好','情境'],
@@ -147,14 +147,14 @@ var SCENARIOS = [
       ['bell','出門前檢查瓦斯與插座','旅行兩天，安全檢查不能省。']
     ],
     timeline:[
-      ['09:25','10:10','搭公車出發','公車約 45 分鐘到台北車站'],
+      ['09:25','10:10','出發前往車站','大眾交通工具約 45 分鐘'],
       ['10:20','10:35','抵達車站','先買早餐再進月台'],
       ['10:40','13:05','搭乘火車','自強號，座位 7 車 12 號'],
       ['13:15','13:45','飯店放行李','辦理入住手續']
     ]
   },
   { id:'medical', label:'看醫生', icon:'cross', desc:'健保卡、藥單、病歷資料',
-    dest:'診所', arrive:'09:00', travel:18, modeKey:'moto', mode:'騎機車',
+    dest:'診所', arrive:'09:00', travel:18, modeKey:'moto', transitSubId:'bus', mode:'騎機車',
     summary:'診所 <b>9 點</b>開始看診，建議提早報到。<b>8:32 前出門</b>，健保卡別忘了。',
     items:[
       ['手機','出門必備','情境'],['錢包','掛號費與藥費','情境'],['鑰匙','回家開門','情境'],
@@ -174,7 +174,7 @@ var SCENARIOS = [
     ]
   },
   { id:'shopping', label:'購物採買', icon:'cart', desc:'購物清單、環保袋、會員卡',
-    dest:'大賣場', arrive:'10:00', travel:25, modeKey:'car', mode:'開車',
+    dest:'大賣場', arrive:'10:00', travel:25, modeKey:'car', transitSubId:'bus', mode:'開車',
     summary:'購物清單已經列好了，<b>9:25 前出門</b>避開人潮。',
     items:[
       ['手機','出門必備','情境'],['錢包與信用卡','出門必備','情境'],['鑰匙','回家開門','情境'],
@@ -194,8 +194,8 @@ var SCENARIOS = [
     ]
   },
   { id:'dinner', label:'朋友聚餐', icon:'coffee', desc:'訂位、禮物、回程交通',
-    dest:'中山站餐酒館', arrive:'18:30', travel:38, modeKey:'mrt', mode:'捷運 + 步行',
-    summary:'晚上聚餐，<b>17:42 前出門</b>搭捷運最穩。',
+    dest:'中山站餐酒館', arrive:'18:30', travel:38, modeKey:'transit', transitSubId:'mrt', mode:'大眾交通工具',
+    summary:'晚上聚餐，<b>17:42 前出門</b>搭大眾運輸最穩。',
     items:[
       ['手機','出門必備','情境'],['錢包','分帳用','情境'],['鑰匙','回家開門','情境'],
       ['訂位資訊','18:30 六位','情境'],['行動電源','拍照、叫車都要電','情境'],
@@ -204,13 +204,13 @@ var SCENARIOS = [
     outfit:[
       ['shirt','襯衫加薄外套','餐廳冷氣強，帶件薄外套比較舒服。'],
       ['umbrella','折疊傘隨身帶','放包包裡，臨時下雨不慌。'],
-      ['bell','搭捷運不要開車','聚餐可能小酌，安全第一。']
+      ['bell','搭大眾運輸不要開車','聚餐可能小酌，安全第一。']
     ],
     timeline:[
-      ['17:42','18:20','搭捷運出發','捷運 + 步行，約 38 分鐘'],
+      ['17:42','18:20','出發前往聚餐','大眾交通工具，約 38 分鐘'],
       ['18:30','20:45','朋友聚餐','中山站餐酒館，已訂位'],
       ['21:00','22:15','散步續攤','附近散步續攤'],
-      ['22:30','23:10','搭捷運回家','末班車前都來得及']
+      ['22:30','23:10','搭車回家','末班車前都來得及']
     ]
   }
 ];
@@ -245,7 +245,6 @@ function lookupCity(id){
 }
 function currentCity(){ return lookupCity(state.locationId) || CITIES[1]; }
 
-/* 預設常用地點 */
 var DEFAULT_SAVED_PLACES = [
   { id:'p-taipei-sta', name:'🚉 台北車站', label:'台北車站', lat:25.0478, lon:121.5170 },
   { id:'p-101',        name:'🏢 台北101',  label:'台北101',  lat:25.0339, lon:121.5645 },
@@ -318,11 +317,13 @@ var state = {
   airLive: null,
   airAqi: 82,
   isAirPreview: false,
-  selectedModeKey: 'mrt',
+  selectedModeKey: 'transit',
+  selectedTransitId: 'mrt',
   routeCalc: null,
   originCoords: null,
   destCoords: null,
-  mapClickTarget: 'origin'
+  mapClickTarget: 'origin',
+  previewPlace: null
 };
 if (stored && stored.scenarioId){
   for (var si = 0; si < SCENARIOS.length; si++){
@@ -380,7 +381,111 @@ function toast(msg){
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
 
-/* ---------- 1. 常用地點快捷膠囊 + 輸入即時下拉補全 ---------- */
+/* ---------- 像 Google Maps 一樣的地圖搜尋直接跳轉 (flyTo) ---------- */
+var routeMap = null;
+var originMarker = null;
+var destMarker = null;
+var previewMarker = null;
+var routeLine = null;
+
+function makePinIcon(colorHex, text){
+  if (typeof L === 'undefined') return null;
+  return L.divIcon({
+    className: '',
+    html: '<div style="background:' + colorHex + ';color:#fff;font-weight:900;font-size:12px;' +
+          'padding:4px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);white-space:nowrap;">' +
+          text + '</div>',
+    iconSize: [52, 26],
+    iconAnchor: [26, 13]
+  });
+}
+
+function flyToPlaceOnMap(lat, lon, title, subText){
+  state.previewPlace = { lat:lat, lon:lon, label:title, sub:subText || '' };
+  setText('mpcTitle', title);
+  setText('mpcSub', subText || ('座標 ' + lat + ', ' + lon));
+  if ($('mapPlaceCard')) $('mapPlaceCard').hidden = false;
+
+  if (routeMap && typeof L !== 'undefined'){
+    if (previewMarker) routeMap.removeLayer(previewMarker);
+    previewMarker = L.marker([lat, lon], { icon: makePinIcon('#3d7ea6', '📍 ' + title) }).addTo(routeMap);
+    routeMap.flyTo([lat, lon], 15, { duration: 0.9 });
+  }
+}
+
+function queryMapPlaces(rawQuery, cb){
+  var q = rawQuery.trim();
+  if (!q) return;
+  var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(q);
+  fetch(url).then(function(r){ return r.json(); }).then(function(results){
+    cb(Array.isArray(results) ? results : []);
+  }).catch(function(){
+    cb([]);
+  });
+}
+
+if ($('mapQuickSearchForm')){
+  $('mapQuickSearchForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var q = $('mapQuickSearchInput').value.trim();
+    if (!q){
+      toast('請輸入想搜尋的地點名稱或地址。');
+      return;
+    }
+    var btn = $('mapQuickSearchBtn');
+    btn.disabled = true;
+    btn.textContent = '搜尋中…';
+    if ($('mapQuickAcList')) $('mapQuickAcList').hidden = true;
+
+    queryMapPlaces(q, function(results){
+      btn.disabled = false;
+      btn.textContent = '搜尋地圖';
+      if (!results.length){
+        toast('地圖找不到「' + q + '」，試試加上縣市或更完整的地標名稱。');
+        return;
+      }
+      var top = results[0];
+      var title = top.name || top.display_name.split(',')[0];
+      var sub = top.display_name.split(',').slice(1, 4).join(' ');
+      flyToPlaceOnMap(+(+top.lat).toFixed(5), +(+top.lon).toFixed(5), title, sub);
+    });
+  });
+}
+
+if ($('mpcSetOriginBtn')){
+  $('mpcSetOriginBtn').addEventListener('click', function(){
+    if (!state.previewPlace) return;
+    var p = state.previewPlace;
+    setOriginPoint(p.lat, p.lon, p.label);
+    if (previewMarker && routeMap){ routeMap.removeLayer(previewMarker); previewMarker = null; }
+    if ($('mapPlaceCard')) $('mapPlaceCard').hidden = true;
+    state.mapClickTarget = 'dest';
+    updateMapPinModeUI();
+    if (state.originCoords && state.destCoords){
+      computeRouteFromCoords(state.originCoords, state.destCoords);
+    } else {
+      toast('已設為出發地：「' + p.label + '」，請再搜尋或點選目的地。');
+    }
+  });
+}
+
+if ($('mpcSetDestBtn')){
+  $('mpcSetDestBtn').addEventListener('click', function(){
+    if (!state.previewPlace) return;
+    var p = state.previewPlace;
+    setDestPoint(p.lat, p.lon, p.label);
+    if (previewMarker && routeMap){ routeMap.removeLayer(previewMarker); previewMarker = null; }
+    if ($('mapPlaceCard')) $('mapPlaceCard').hidden = true;
+    if (state.originCoords && state.destCoords){
+      computeRouteFromCoords(state.originCoords, state.destCoords);
+    } else {
+      updateCalc();
+      toast('已設為目的地：「' + p.label + '」，請再設定出發地即可規劃路線。');
+    }
+  });
+}
+
+/* ---------- 常用地點快捷膠囊 + 輸入即時下拉補全 ---------- */
 function renderSavedPlaces(){
   var wrap = $('savedPlacesChips');
   if (!wrap) return;
@@ -402,12 +507,12 @@ function renderSavedPlaces(){
         setOriginPoint(p.lat, p.lon, p.label);
         state.mapClickTarget = 'dest';
         updateMapPinModeUI();
-        toast('已將出發地設為「' + p.label + '」，再選一個目的地即可計算路線。');
+        toast('已將出發地設為「' + p.label + '」，再選一個目的地即可規劃路線。');
       } else {
         setDestPoint(p.lat, p.lon, p.label);
         toast('已將目的地設為「' + p.label + '」。');
       }
-      if (routeMap) routeMap.setView([p.lat, p.lon], 14);
+      if (routeMap) routeMap.flyTo([p.lat, p.lon], 14, { duration: 0.8 });
       if (state.originCoords && state.destCoords){
         computeRouteFromCoords(state.originCoords, state.destCoords);
       }
@@ -428,10 +533,10 @@ function renderSavedPlaces(){
 
 if ($('saveCurrentPlaceBtn')){
   $('saveCurrentPlaceBtn').addEventListener('click', function(){
-    var target = state.destCoords || state.originCoords;
+    var target = state.previewPlace || state.destCoords || state.originCoords;
     var inputVal = ($('destInput').value.trim() || $('originInput').value.trim());
     if (!target && !inputVal){
-      toast('請先在地圖點選或搜尋一個地點，再按儲存。');
+      toast('請先搜尋地圖或點選一個地點，再按儲存。');
       return;
     }
     var doSave = function(pt){
@@ -456,13 +561,13 @@ if ($('saveCurrentPlaceBtn')){
       doSave(target);
     } else {
       geocodePlace(inputVal).then(doSave).catch(function(){
-        toast('找不到該地點座標，請先按「搜尋路線」確認地點後再儲存。');
+        toast('找不到該地點座標，請先按「規劃路線」確認地點後再儲存。');
       });
     }
   });
 }
 
-function setupAutocomplete(inputId, listId, isOrigin){
+function setupAutocomplete(inputId, listId, modeType){
   var input = $(inputId);
   var listEl = $(listId);
   if (!input || !listEl) return;
@@ -476,11 +581,8 @@ function setupAutocomplete(inputId, listId, isOrigin){
       return;
     }
     debounceTimer = setTimeout(function(){
-      var cityHint = currentCity().name;
-      var queryText = /台灣|臺灣|市|縣/.test(q) ? q : (cityHint + ' ' + q);
-      var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(queryText);
-      fetch(url).then(function(r){ return r.json(); }).then(function(results){
-        if (!Array.isArray(results) || results.length === 0){
+      queryMapPlaces(q, function(results){
+        if (!results.length){
           listEl.hidden = true;
           return;
         }
@@ -499,26 +601,31 @@ function setupAutocomplete(inputId, listId, isOrigin){
           btns[i].addEventListener('click', function(){
             var chosen = results[+this.getAttribute('data-ac-idx')];
             var shortLabel = chosen.name || chosen.display_name.split(',')[0];
+            var subAddr = chosen.display_name.split(',').slice(1, 4).join(' ');
             var lat = +(+chosen.lat).toFixed(5);
             var lon = +(+chosen.lon).toFixed(5);
             listEl.hidden = true;
-            if (isOrigin){
+
+            if (modeType === 'map'){
+              input.value = shortLabel;
+              flyToPlaceOnMap(lat, lon, shortLabel, subAddr);
+              return;
+            }
+            if (modeType === 'origin'){
               setOriginPoint(lat, lon, shortLabel);
               state.mapClickTarget = 'dest';
               updateMapPinModeUI();
             } else {
               setDestPoint(lat, lon, shortLabel);
             }
-            if (routeMap) routeMap.setView([lat, lon], 15);
+            if (routeMap) routeMap.flyTo([lat, lon], 15, { duration: 0.8 });
             if (state.originCoords && state.destCoords){
               computeRouteFromCoords(state.originCoords, state.destCoords);
             }
           });
         }
-      }).catch(function(){
-        listEl.hidden = true;
       });
-    }, 420);
+    }, 380);
   });
 
   document.addEventListener('click', function(e){
@@ -528,24 +635,7 @@ function setupAutocomplete(inputId, listId, isOrigin){
   });
 }
 
-/* ---------- 互動地圖（Leaflet + OpenStreetMap 點選起訖點） ---------- */
-var routeMap = null;
-var originMarker = null;
-var destMarker = null;
-var routeLine = null;
-
-function makePinIcon(colorHex, text){
-  if (typeof L === 'undefined') return null;
-  return L.divIcon({
-    className: '',
-    html: '<div style="background:' + colorHex + ';color:#fff;font-weight:900;font-size:12px;' +
-          'padding:4px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.3);white-space:nowrap;">' +
-          text + '</div>',
-    iconSize: [44, 26],
-    iconAnchor: [22, 13]
-  });
-}
-
+/* ---------- 互動地圖初始化與點選 ---------- */
 function updateMapPinModeUI(){
   var oBtn = $('setOriginPinBtn');
   var dBtn = $('setDestPinBtn');
@@ -566,6 +656,9 @@ function initRouteMap(){
   routeMap.on('click', function(e){
     var lat = +e.latlng.lat.toFixed(5);
     var lon = +e.latlng.lng.toFixed(5);
+    if (previewMarker){ routeMap.removeLayer(previewMarker); previewMarker = null; }
+    if ($('mapPlaceCard')) $('mapPlaceCard').hidden = true;
+
     if (state.mapClickTarget === 'origin'){
       setOriginPoint(lat, lon, '地圖選點 (' + lat + ', ' + lon + ')');
       state.mapClickTarget = 'dest';
@@ -623,19 +716,24 @@ function clearMapMarkers(){
   state.originCoords = null;
   state.destCoords = null;
   state.routeCalc = null;
+  state.previewPlace = null;
   state.mapClickTarget = 'origin';
   updateMapPinModeUI();
   if ($('originInput')) $('originInput').value = '';
   if ($('destInput')) $('destInput').value = state.scn.dest;
+  if ($('mapQuickSearchInput')) $('mapQuickSearchInput').value = '';
+  if ($('mapPlaceCard')) $('mapPlaceCard').hidden = true;
   setText('routeStatus', '');
-  setText('routeTag', '點地圖或選常用地點');
+  setText('routeTag', '搜尋地圖或點選地點');
   if ($('gmapLink')) $('gmapLink').hidden = true;
   if (routeMap){
     if (originMarker){ routeMap.removeLayer(originMarker); originMarker = null; }
     if (destMarker){ routeMap.removeLayer(destMarker); destMarker = null; }
+    if (previewMarker){ routeMap.removeLayer(previewMarker); previewMarker = null; }
     if (routeLine){ routeMap.removeLayer(routeLine); routeLine = null; }
   }
   renderModeGrid();
+  renderTransitOptions();
   updateCalc();
 }
 
@@ -791,6 +889,7 @@ function selectScenario(scn, announce){
     return { name:it[0], why:it[1], src:it[2], done:false };
   });
   state.selectedModeKey = scn.modeKey;
+  if (scn.transitSubId) state.selectedTransitId = scn.transitSubId;
   setText('heroScenario', scn.label);
   setHtml('heroSummary', scn.summary);
   setText('statDest', scn.dest);
@@ -804,6 +903,7 @@ function selectScenario(scn, announce){
   renderLocationCard();
   renderAirQuality();
   renderModeGrid();
+  renderTransitOptions();
   closeScheduleForm();
   renderTimeline();
   updateCalc();
@@ -859,7 +959,7 @@ function renderOutfit(){
   }).join(''));
 }
 
-/* ---------- 2. 今日行程甘特時段 + 空檔計算 + 即時時間紅線 ---------- */
+/* ---------- 今日行程甘特時段 + 空檔計算 + 即時時間紅線 ---------- */
 function renderTimeline(){
   var list = currentSchedule();
   sortSchedule(list);
@@ -881,7 +981,6 @@ function renderTimeline(){
     var endM = e.endTime ? parseTime(e.endTime) : null;
     if (endM !== null && endM <= startM) endM = null;
 
-    // 在對應時刻插入「即時時間紅線」
     if (!nowLineInserted && nowMins <= startM){
       nowLineInserted = true;
       htmlParts.push(
@@ -916,7 +1015,6 @@ function renderTimeline(){
       '</li>'
     );
 
-    // 計算與下一筆行程之間的空檔
     if (idx < list.length - 1){
       var nextStartM = parseTime(list[idx + 1].time);
       var prevEndM = endM !== null ? endM : startM;
@@ -933,7 +1031,6 @@ function renderTimeline(){
     }
   });
 
-  // 若現在時間晚於今日最後一筆行程，紅線顯示在最下方
   if (!nowLineInserted && list.length > 0){
     htmlParts.push(
       '<li class="tl-now-line" aria-label="現在時間 ' + nowStr + '">' +
@@ -1226,8 +1323,10 @@ $('citySelect').addEventListener('change', function(){
   fetchOfficialApis();
   var city = currentCity();
   if (routeMap && !state.originCoords && !state.destCoords){
-    routeMap.setView([city.lat, city.lon], 13);
+    routeMap.flyTo([city.lat, city.lon], 13, { duration: 0.8 });
   }
+  renderTransitOptions();
+  updateCalc();
   setText('wxStatus', '已切換到' + city.name +
     (saved ? '，下次打開會記住這個地點。'
            : '，但此瀏覽器不允許本地儲存，下次打開會回到預設地點。'));
@@ -1265,7 +1364,7 @@ $('locateBtn').addEventListener('click', function(){
     renderAirQuality();
     fetchOfficialApis();
     if (routeMap){
-      routeMap.setView([pos.coords.latitude, pos.coords.longitude], 14);
+      routeMap.flyTo([pos.coords.latitude, pos.coords.longitude], 14, { duration: 0.8 });
     }
     setText('wxStatus', (nearestDist > 200
       ? '你目前不在台灣附近，已選最接近的' + nearest.name + '。'
@@ -1280,22 +1379,118 @@ $('locateBtn').addEventListener('click', function(){
   }, { timeout:10000, maximumAge:600000 });
 });
 
-/* ---------- 交通方式比較卡片 + 路線計算 + 倒推時間比例尺 ---------- */
+/* ---------- 合併為「大眾交通工具」並背後智慧運算可到達方式（捷運、公車、火車、高鐵） ---------- */
 var MODES = [
-  { key:'moto', label:'騎機車',      defaultMins:18 },
-  { key:'car',  label:'開車',        defaultMins:25 },
-  { key:'mrt',  label:'捷運 + 步行', defaultMins:38 },
-  { key:'bus',  label:'公車',        defaultMins:45 },
-  { key:'bike', label:'騎 YouBike',  defaultMins:55 },
-  { key:'walk', label:'步行',        defaultMins:70 }
+  { key:'transit', label:'大眾交通工具', defaultMins:38 },
+  { key:'moto',    label:'騎機車',       defaultMins:18 },
+  { key:'car',     label:'開車',         defaultMins:25 },
+  { key:'bike',    label:'騎 YouBike',   defaultMins:55 },
+  { key:'walk',    label:'步行',         defaultMins:70 }
 ];
+
+/* 判斷座標是否位於有捷運系統的都會區（北北基桃、台中、高雄） */
+function hasMetroNetwork(lat, lon){
+  // 北北基桃捷運圈
+  if (lat >= 24.85 && lat <= 25.30 && lon >= 121.18 && lon <= 121.85) return true;
+  // 台中捷運圈
+  if (lat >= 24.05 && lat <= 24.28 && lon >= 120.55 && lon <= 120.78) return true;
+  // 高雄捷運圈
+  if (lat >= 22.50 && lat <= 22.82 && lon >= 120.22 && lon <= 120.42) return true;
+  return false;
+}
+
+/* 根據距離與起訖點位置，自動推算所有可到達的大眾運輸方式 */
+function getAvailableTransitOptions(){
+  if (!state.routeCalc){
+    var cityId = state.locationId;
+    var metroCities = ['taipei','new-taipei','taoyuan','keelung','taichung','kaohsiung'];
+    var hasLocalMetro = metroCities.indexOf(cityId) >= 0;
+    var list = [];
+    if (hasLocalMetro){
+      list.push({ id:'mrt', label:'🚇 捷運 + 步行', desc:'班次密集、時間最穩定', mins:38 });
+    }
+    list.push({ id:'bus', label:'🚌 市區公車 / 客運', desc:'站點多、無需頻繁轉乘', mins:45 });
+    list.push({ id:'train', label:'🚆 台鐵區間車 + 轉乘', desc:'適合跨區或沿線車站移動', mins:32 });
+    return list;
+  }
+
+  var dist = state.routeCalc.distanceKm;
+  var drive = state.routeCalc.baseDriveMins;
+  var p1 = state.originCoords;
+  var p2 = state.destCoords;
+  var metroAvailable = p1 && p2 && hasMetroNetwork(p1.lat, p1.lon) && hasMetroNetwork(p2.lat, p2.lon);
+
+  var options = [];
+
+  if (dist <= 35){
+    // 短中程移動
+    if (metroAvailable){
+      options.push({
+        id:'mrt',
+        label:'🚇 捷運 + 步行',
+        desc:'約 ' + dist + ' 公里 · 含進站候車與步行接駁',
+        mins: Math.max(12, Math.round(dist * 2.3 + 12))
+      });
+    }
+    options.push({
+      id:'bus',
+      label:'🚌 市區公車 / 公路客運',
+      desc:'約 ' + dist + ' 公里 · 視路況與停靠站數而定',
+      mins: Math.max(12, Math.round(drive * 1.65 + 8))
+    });
+    if (dist >= 3.5){
+      options.push({
+        id:'train',
+        label:'🚆 台鐵區間車 + 接駁',
+        desc:'約 ' + dist + ' 公里 · 含前後站轉乘時間',
+        mins: Math.max(15, Math.round(dist * 1.6 + 18))
+      });
+    }
+  } else {
+    // 長程 / 跨縣市移動
+    options.push({
+      id:'train',
+      label:'🚆 台鐵（自強 / 區間快）',
+      desc:'跨區約 ' + dist + ' 公里 · 含市區往返車站接駁',
+      mins: Math.max(40, Math.round(dist * 0.95 + 32))
+    });
+    if (dist >= 45){
+      options.push({
+        id:'hsr',
+        label:'🚄 高鐵 + 轉乘接駁',
+        desc:'跨縣市約 ' + dist + ' 公里 · 最省時（含高鐵站接駁）',
+        mins: Math.max(45, Math.round(dist * 0.35 + 48))
+      });
+    }
+    options.push({
+      id:'bus',
+      label:'🚌 國道客運 / 轉乘公車',
+      desc:'跨區約 ' + dist + ' 公里 · 票價實惠、視國道路況',
+      mins: Math.max(50, Math.round(drive * 1.25 + 20))
+    });
+  }
+
+  return options;
+}
+
+function getSelectedTransitOption(){
+  var opts = getAvailableTransitOptions();
+  for (var i = 0; i < opts.length; i++){
+    if (opts[i].id === state.selectedTransitId) return opts[i];
+  }
+  state.selectedTransitId = opts[0].id;
+  return opts[0];
+}
 
 function getModeObj(key){
   for (var i = 0; i < MODES.length; i++) if (MODES[i].key === key) return MODES[i];
-  return MODES[2];
+  return MODES[0];
 }
 
 function calcTravelMinsForMode(modeKey){
+  if (modeKey === 'transit'){
+    return getSelectedTransitOption().mins;
+  }
   var mObj = getModeObj(modeKey);
   if (!state.routeCalc) return mObj.defaultMins;
 
@@ -1303,8 +1498,6 @@ function calcTravelMinsForMode(modeKey){
   var drive = state.routeCalc.baseDriveMins;
   if (modeKey === 'car')  return Math.max(5, Math.round(drive * 1.15));
   if (modeKey === 'moto') return Math.max(4, Math.round(drive * 0.92));
-  if (modeKey === 'mrt')  return Math.max(10, Math.round(dist * 2.4 + 12));
-  if (modeKey === 'bus')  return Math.max(10, Math.round(drive * 1.65 + 6));
   if (modeKey === 'bike') return Math.max(6, Math.round(dist * 4.5));
   if (modeKey === 'walk') return Math.max(5, Math.round(dist * 13.5));
   return mObj.defaultMins;
@@ -1328,6 +1521,47 @@ function renderModeGrid(){
     cards[i].addEventListener('click', function(){
       state.selectedModeKey = this.getAttribute('data-mode');
       renderModeGrid();
+      renderTransitOptions();
+      updateCalc();
+    });
+  }
+}
+
+function renderTransitOptions(){
+  var box = $('transitOptionsBox');
+  var listEl = $('transitList');
+  if (!box || !listEl) return;
+
+  if (state.selectedModeKey !== 'transit'){
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  var opts = getAvailableTransitOptions();
+  var chosen = getSelectedTransitOption();
+  var prefix = state.routeCalc ? '' : '約 ';
+
+  setText('transitSummaryTag', state.routeCalc
+    ? ('依 ' + state.routeCalc.distanceKm + ' 公里推算 ' + opts.length + ' 種方案')
+    : '點選下方可到達方式');
+
+  listEl.innerHTML = opts.map(function(o){
+    var isSelected = o.id === chosen.id;
+    return '<button type="button" class="transit-option" data-transit-id="' + o.id + '" aria-pressed="' + isSelected + '">' +
+      '<div class="to-left">' +
+        '<b>' + escapeHtml(o.label) + '</b>' +
+        '<span>' + escapeHtml(o.desc) + '</span>' +
+      '</div>' +
+      '<span class="to-time">' + prefix + formatDuration(o.mins) + '</span>' +
+    '</button>';
+  }).join('');
+
+  var btns = listEl.querySelectorAll('.transit-option');
+  for (var i = 0; i < btns.length; i++){
+    btns[i].addEventListener('click', function(){
+      state.selectedTransitId = this.getAttribute('data-transit-id');
+      renderTransitOptions();
+      renderModeGrid();
       updateCalc();
     });
   }
@@ -1339,16 +1573,14 @@ function geocodePlace(query){
   if (state.originCoords && state.originCoords.label === q) return Promise.resolve(state.originCoords);
   if (state.destCoords && state.destCoords.label === q) return Promise.resolve(state.destCoords);
 
-  var cityHint = currentCity().name;
-  var searchText = /台灣|臺灣|市|縣/.test(q) ? q : (cityHint + ' ' + q);
-  var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(searchText);
+  var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(q);
   return fetch(url)
     .then(function(r){ return r.json(); })
     .then(function(arr){
       if (Array.isArray(arr) && arr.length > 0){
         return { lat:+arr[0].lat, lon:+arr[0].lon, label:q };
       }
-      var fallbackUrl = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(q);
+      var fallbackUrl = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(currentCity().name + ' ' + q);
       return fetch(fallbackUrl).then(function(r){ return r.json(); }).then(function(arr2){
         if (Array.isArray(arr2) && arr2.length > 0){
           return { lat:+arr2[0].lat, lon:+arr2[0].lon, label:q };
@@ -1362,7 +1594,7 @@ function computeRouteFromCoords(p1, p2){
   var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' +
     p1.lon + ',' + p1.lat + ';' + p2.lon + ',' + p2.lat + '?overview=full&geometries=geojson';
 
-  setText('routeStatus', '正在計算實際路程距離與各運具時間…');
+  setText('routeStatus', '正在分析路程並計算所有可到達的交通方式…');
   return fetch(osrmUrl).then(function(r){ return r.json(); }).then(function(routeData){
     var distKm, baseMins;
     if (routeData && routeData.routes && routeData.routes.length > 0){
@@ -1390,7 +1622,7 @@ function computeRouteFromCoords(p1, p2){
       baseDriveMins: baseMins
     };
     setText('routeTag', '距離約 ' + distKm + ' 公里');
-    setText('routeStatus', '已算出路程：約 ' + distKm + ' 公里（已更新下方 6 種交通時間）。');
+    setText('routeStatus', '已算出路程：約 ' + distKm + ' 公里，下方已列出所有可到達方式。');
 
     var gmap = $('gmapLink');
     if (gmap){
@@ -1398,6 +1630,7 @@ function computeRouteFromCoords(p1, p2){
         p1.lat + ',' + p1.lon + '&destination=' + p2.lat + ',' + p2.lon;
       gmap.hidden = false;
     }
+    renderTransitOptions();
     renderModeGrid();
     updateCalc();
   });
@@ -1407,12 +1640,12 @@ function searchAndCalculateRoute(){
   var originText = $('originInput').value.trim();
   var destText = $('destInput').value.trim();
   if (!originText || !destText){
-    setText('routeStatus', '請先在地圖點選、選常用地點或輸入「出發地」與「目的地」。');
+    setText('routeStatus', '請先搜尋地圖、點選常用地點或輸入「出發地」與「目的地」。');
     return;
   }
   var btn = $('calcRouteBtn');
   btn.disabled = true;
-  btn.textContent = '搜尋中…';
+  btn.textContent = '規劃中…';
   setText('routeStatus', '正在定位「' + originText + '」與「' + destText + '」…');
 
   Promise.all([geocodePlace(originText), geocodePlace(destText)])
@@ -1422,14 +1655,14 @@ function searchAndCalculateRoute(){
       return computeRouteFromCoords(pts[0], pts[1]);
     })
     .then(function(){
-      toast('已依路線重新計算最晚出門時間！');
+      toast('已完成路線與可到達方式規劃！');
     })
     .catch(function(){
-      setText('routeStatus', '找不到其中一個地點，建議直接點擊上方地圖標記起終點，或輸入完整地標。');
+      setText('routeStatus', '找不到其中一個地點，建議直接在上方地圖搜尋框搜尋地點再設為起終點。');
     })
     .finally(function(){
       btn.disabled = false;
-      btn.textContent = '搜尋路線';
+      btn.textContent = '規劃路線';
     });
 }
 
@@ -1439,7 +1672,7 @@ if ($('calcRouteBtn')){
 if ($('originGpsBtn')){
   $('originGpsBtn').addEventListener('click', function(){
     if (!navigator.geolocation){
-      toast('瀏覽器不支援定位，請直接點地圖或輸入地址。');
+      toast('瀏覽器不支援定位，請直接搜尋地圖或輸入地址。');
       return;
     }
     var btn = this;
@@ -1451,7 +1684,7 @@ if ($('originGpsBtn')){
       var lat = +pos.coords.latitude.toFixed(5);
       var lon = +pos.coords.longitude.toFixed(5);
       setOriginPoint(lat, lon, '目前 GPS 位置');
-      if (routeMap) routeMap.setView([lat, lon], 14);
+      if (routeMap) routeMap.flyTo([lat, lon], 14, { duration: 0.8 });
       if (state.destCoords){
         computeRouteFromCoords(state.originCoords, state.destCoords);
       } else if ($('destInput').value.trim()){
@@ -1460,7 +1693,7 @@ if ($('originGpsBtn')){
     }, function(){
       btn.disabled = false;
       btn.textContent = '目前位置';
-      toast('無法取得目前位置，請直接點擊地圖設定起點。');
+      toast('無法取得目前位置，請直接搜尋地圖設定起點。');
     }, { timeout:8000 });
   });
 }
@@ -1468,11 +1701,14 @@ if ($('originGpsBtn')){
 function updateCalc(){
   var arrive = parseTime($('arriveInput').value || state.scn.arrive);
   var mObj = getModeObj(state.selectedModeKey);
+  var effectiveLabel = state.selectedModeKey === 'transit'
+    ? ('大眾交通工具（' + getSelectedTransitOption().label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, '') + '）')
+    : mObj.label;
   var travel = calcTravelMinsForMode(state.selectedModeKey);
   var buffer = +$('bufferRange').value;
   var destName = ($('destInput') && $('destInput').value.trim()) ? $('destInput').value.trim() : state.scn.dest;
 
-  setText('departMode', mObj.label);
+  setText('departMode', effectiveLabel);
   setText('statArrive', fmt(arrive));
   setText('statDest', destName);
   setText('bufferVal', formatDuration(buffer));
@@ -1496,13 +1732,13 @@ function updateCalc(){
   }
 
   var distHint = state.routeCalc ? ('（路程約 ' + state.routeCalc.distanceKm + ' 公里）') : '';
-  setText('calcNote', mObj.label + '約 ' + formatDuration(travel) + distHint + '，預留 ' + formatDuration(buffer) + '緩衝，' + fmt(arrive) + ' 準時抵達。');
+  setText('calcNote', effectiveLabel + '約 ' + formatDuration(travel) + distHint + '，預留 ' + formatDuration(buffer) + '緩衝，' + fmt(arrive) + ' 準時抵達。');
 
   var diff = depart - getNowMinutes();
   setText('departCd', diff > 0 ? '還有 ' + formatDuration(diff) :
     (diff === 0 ? '就是現在，出發！' : '已超過建議時間 ' + formatDuration(-diff)));
   var aqTag = state.isAirPreview ? 'AQI 預覽 ' : 'AQI ';
-  setText('departNote', '前往' + destName + '，' + mObj.label +
+  setText('departNote', '前往' + destName + '，' + effectiveLabel +
     '約 ' + formatDuration(travel) + '。空氣' + aqiLevel(state.airAqi).label +
     '（' + aqTag + state.airAqi + '），' + airShortText() +
     '。出發前記得再確認一次清單。');
@@ -1541,7 +1777,7 @@ var RULES = [
     add:[['運動水壺','至少 700ml','自加'],['毛巾','擦汗用','自加'],['換洗衣物','運動後更換','自加']] },
   { keys:['旅行','出遊','露營'], reply:'旅行最怕忘記證件和充電器，我先幫你加這幾項，完整清單可以切換到「旅行」情境：',
     add:[['證件','身分證、健保卡','自加'],['充電器與行動電源','出門在外最怕沒電','自加'],['常備藥','暈車藥、止痛藥','自加']] },
-  { keys:['遲到','來不及','趕'], reply:'別慌。依目前的規劃，最晚出門時間已經算好了；如果真的來不及，建議改搭捷運，時間最穩定，也先傳訊息告知對方會晚到幾分鐘。', add:[] }
+  { keys:['遲到','來不及','趕'], reply:'別慌。依目前的規劃，最晚出門時間已經算好了；如果真的來不及，建議切換到「大眾交通工具」選擇捷運或高鐵方案，時間最穩定，也先傳訊息告知對方會晚到幾分鐘。', add:[] }
 ];
 var CHIPS = ['幫我新增 15:00 專題討論','我等一下要去面試','空氣品質如何？','今天會下雨嗎？','運動要帶什麼？','要遲到了怎麼辦？','今天穿什麼好？'];
 
@@ -1668,8 +1904,9 @@ setInterval(function(){
 /* ---------- init ---------- */
 selectScenario(state.scn, false);
 renderSavedPlaces();
-setupAutocomplete('originInput', 'originAcList', true);
-setupAutocomplete('destInput', 'destAcList', false);
+setupAutocomplete('mapQuickSearchInput', 'mapQuickAcList', 'map');
+setupAutocomplete('originInput', 'originAcList', 'origin');
+setupAutocomplete('destInput', 'destAcList', 'dest');
 initRouteMap();
 fetchOfficialApis();
-addMsg('早安！我是你的出門管家。今天去「'+state.scn.label+'」的清單已經準備好了，今日行程會顯示時段色塊、空檔與即時進度紅線；路線規劃支援地圖點選與常用地點一鍵套用。', 'bot');
+addMsg('早安！我是你的出門管家。今天去「'+state.scn.label+'」的清單已經準備好了，你可以在地圖搜尋框直接搜尋地點飛過去，並從大眾交通工具的多種方案中選擇最適合的路線！', 'bot');

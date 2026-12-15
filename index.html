@@ -66,7 +66,7 @@
       </div>
 
       <div class="card depart">
-        <div class="card-head"><h2>出發提醒</h2><span class="tag" id="departMode">捷運 + 步行</span></div>
+        <div class="card-head"><h2>出發提醒</h2><span class="tag" id="departMode">大眾交通工具</span></div>
         <div class="depart-big">
           <span class="time" id="departTime">8:12</span>
           <span class="cd" id="departCd">計算中…</span>
@@ -157,10 +157,30 @@
         </div>
 
         <div class="card panel" id="planner" style="scroll-margin-top:84px">
-          <div class="card-head"><h2>出發時間規劃</h2><span class="tag" id="routeTag">點地圖或選常用地點</span></div>
+          <div class="card-head"><h2>出發時間規劃</h2><span class="tag" id="routeTag">搜尋地圖或點選地點</span></div>
 
-          <!-- 互動地圖選點區 -->
+          <!-- 像 Google Maps 的互動地圖探索框 -->
           <div class="map-box">
+            <form class="map-search-bar" id="mapQuickSearchForm">
+              <input type="text" id="mapQuickSearchInput" placeholder="搜尋地圖地點直接跳過去，例如：嘉義火車站、台北101" autocomplete="off" maxlength="60">
+              <button type="submit" id="mapQuickSearchBtn">搜尋地圖</button>
+            </form>
+            <ul class="ac-list map-ac-list" id="mapQuickAcList" hidden></ul>
+
+            <!-- 搜尋結果預覽浮動卡片 -->
+            <div class="map-place-card" id="mapPlaceCard" hidden>
+              <div class="mpc-info">
+                <b id="mpcTitle">地點名稱</b>
+                <span id="mpcSub">行政區與座標</span>
+              </div>
+              <div class="mpc-actions">
+                <button type="button" class="mpc-btn origin" id="mpcSetOriginBtn">設為出發地</button>
+                <button type="button" class="mpc-btn dest" id="mpcSetDestBtn">設為目的地</button>
+              </div>
+            </div>
+
+            <div id="routeMap" class="route-map" aria-label="出發與目的地互動地圖"></div>
+
             <div class="map-toolbar">
               <div class="map-mode-btns" role="group" aria-label="地圖點擊設定模式">
                 <button type="button" class="map-pin-btn active-origin" id="setOriginPinBtn">點地圖設起點</button>
@@ -168,7 +188,6 @@
               </div>
               <button type="button" class="map-clear-btn" id="clearMapBtn">清除標記</button>
             </div>
-            <div id="routeMap" class="route-map" aria-label="出發與目的地互動地圖"></div>
           </div>
 
           <!-- 常用地點快捷膠囊 -->
@@ -183,7 +202,7 @@
           <div class="field autocomplete-wrap" style="margin-top:12px">
             <label for="originInput">出發地（綠色標記）</label>
             <div class="route-input-row">
-              <input type="text" id="originInput" placeholder="點地圖、選常用地點或輸入地址" autocomplete="off" maxlength="50">
+              <input type="text" id="originInput" placeholder="搜尋地圖、點地圖或輸入出發地" autocomplete="off" maxlength="50">
               <button type="button" class="btn ghost route-gps-btn" id="originGpsBtn" title="使用目前 GPS 位置">目前位置</button>
             </div>
             <ul class="ac-list" id="originAcList" hidden></ul>
@@ -192,8 +211,8 @@
           <div class="field autocomplete-wrap">
             <label for="destInput">目的地（橘紅標記）</label>
             <div class="route-input-row">
-              <input type="text" id="destInput" placeholder="點地圖、選常用地點或輸入目的地" autocomplete="off" maxlength="50">
-              <button type="button" class="btn route-calc-btn" id="calcRouteBtn">搜尋路線</button>
+              <input type="text" id="destInput" placeholder="搜尋地圖、點地圖或輸入目的地" autocomplete="off" maxlength="50">
+              <button type="button" class="btn route-calc-btn" id="calcRouteBtn">規劃路線</button>
             </div>
             <ul class="ac-list" id="destAcList" hidden></ul>
             <p class="route-status" id="routeStatus" aria-live="polite"></p>
@@ -204,10 +223,19 @@
             <input type="time" id="arriveInput" value="09:00">
           </div>
 
-          <!-- 交通方式視覺化比較卡片 -->
+          <!-- 交通方式主類別（大眾交通工具已合併捷運與公車） -->
           <div class="field">
-            <label>交通方式（直接點擊切換，自動換算時分）</label>
+            <label>選擇交通方式</label>
             <div class="mode-grid" id="modeGrid" role="group" aria-label="選擇交通方式"></div>
+          </div>
+
+          <!-- 大眾交通工具細分方案（自動算出公車、捷運、火車、高鐵等可到達方式供選擇） -->
+          <div class="transit-options-box" id="transitOptionsBox">
+            <div class="transit-box-head">
+              <b>可到達的大眾運輸方式</b>
+              <span id="transitSummaryTag">依距離與區域自動推算</span>
+            </div>
+            <div class="transit-list" id="transitList" role="group" aria-label="選擇大眾交通工具方案"></div>
           </div>
 
           <div class="field">
@@ -232,7 +260,7 @@
             </div>
 
             <p id="calcNote"></p>
-            <a id="gmapLink" class="gmap-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>開啟 Google Maps 查看實際路線 ↗</a>
+            <a id="gmapLink" class="gmap-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>開啟 Google Maps 查看實際班次與路線 ↗</a>
           </div>
         </div>
       </div>
@@ -309,7 +337,7 @@
       <div class="step"><div class="no">一</div><b>選情境</b><p>上學、上班、運動、約會、旅行……從 8 種常用情境中選擇，一鍵套用。</p></div>
       <div class="step"><div class="no">二</div><b>智慧生成</b><p>結合情境模板、行程與空氣品質，自動列出要帶的東西和穿搭建議。</p></div>
       <div class="step"><div class="no">三</div><b>勾選確認</b><p>出門前逐項檢查，進度一目了然，沒帶的東西會被特別提醒。</p></div>
-      <div class="step"><div class="no">四</div><b>準時出發</b><p>在地圖點選或套用常用地點，比較各交通方式並依緩衝時間算出最晚出門時刻。</p></div>
+      <div class="step"><div class="no">四</div><b>準時出發</b><p>在地圖直接搜尋地點、比較捷運、公車、火車等大眾運輸方案並算出最晚出門時刻。</p></div>
     </div>
   </section>
 
@@ -322,6 +350,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="script.js?v=8"></script>
+<script src="script.js?v=9"></script>
 </body>
 </html>

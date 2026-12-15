@@ -240,9 +240,42 @@
   .outfit-list b{display:block}
   .outfit-list span{color:var(--muted);font-size:13.5px}
 
-  /* 互動地圖與出發時間規劃 */
-  .map-box{border:1.5px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card2)}
-  .map-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  /* 像 Google Maps 的互動地圖與搜尋列 */
+  .map-box{border:1.5px solid var(--line);border-radius:16px;overflow:visible;background:var(--card2);position:relative}
+  .map-search-bar{
+    display:flex;gap:6px;padding:8px;background:var(--card);
+    border-bottom:1px solid var(--line);border-radius:14px 14px 0 0;
+  }
+  .map-search-bar input{
+    flex:1;min-width:0;height:38px;border:1.5px solid var(--line);border-radius:999px;
+    padding:0 14px;background:var(--card2);font-size:13.5px;
+  }
+  .map-search-bar input:focus{outline:none;border-color:var(--teal);background:var(--card)}
+  .map-search-bar button{
+    flex:none;border:none;border-radius:999px;padding:0 14px;height:38px;
+    background:var(--teal);color:#fff;font-weight:900;font-size:13px;
+  }
+  .map-ac-list{top:52px !important;left:8px !important;right:8px !important}
+
+  .map-place-card{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    padding:9px 12px;background:var(--teal-soft);border-bottom:1px solid var(--line);
+  }
+  .map-place-card[hidden]{display:none}
+  .mpc-info b{display:block;font-size:13.5px;color:var(--teal-deep)}
+  .mpc-info span{display:block;font-size:11.5px;color:var(--muted)}
+  .mpc-actions{display:flex;gap:6px}
+  .mpc-btn{
+    border:none;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:900;color:#fff;
+  }
+  .mpc-btn.origin{background:#1a8a3c}
+  .mpc-btn.dest{background:var(--coral)}
+
+  .route-map{width:100%;height:230px;z-index:1}
+  .map-toolbar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 10px;border-top:1px solid var(--line);border-radius:0 0 14px 14px;flex-wrap:wrap;
+  }
   .map-mode-btns{display:flex;gap:6px}
   .map-pin-btn{
     border:1.5px solid var(--line);background:var(--card);border-radius:999px;
@@ -252,7 +285,6 @@
   .map-pin-btn.active-dest{background:var(--coral-soft);border-color:var(--coral);color:var(--coral)}
   .map-clear-btn{border:none;background:transparent;font-size:12px;font-weight:700;color:var(--muted);padding:4px 8px}
   .map-clear-btn:hover{color:var(--coral)}
-  .route-map{width:100%;height:215px;z-index:1}
 
   /* 常用地點快捷膠囊 */
   .saved-places-bar{
@@ -306,7 +338,7 @@
   .route-gps-btn,.route-calc-btn{flex:none;padding:0 14px;min-height:48px;font-size:13.5px;white-space:nowrap}
   .route-status{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--teal-deep);font-weight:700}
 
-  /* 交通方式比較 6 宮格卡片 */
+  /* 交通方式主類別卡片 */
   .mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .mode-card{
     text-align:left;background:var(--card2);border:1.5px solid var(--line);border-radius:13px;
@@ -316,6 +348,33 @@
   .mode-card[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal)}
   .mode-card b{font-size:14px;color:var(--ink)}
   .mode-card span{font-size:12.5px;font-weight:700;color:var(--teal-deep)}
+
+  /* 大眾交通工具細分方案列表（捷運、公車、火車、高鐵等） */
+  .transit-options-box{
+    margin-bottom:16px;background:var(--card2);border:1.5px solid var(--teal);
+    border-radius:15px;padding:12px;
+  }
+  .transit-options-box[hidden]{display:none}
+  .transit-box-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    margin-bottom:9px;flex-wrap:wrap;
+  }
+  .transit-box-head b{font-size:13.5px;color:var(--teal-deep)}
+  .transit-box-head span{font-size:11.5px;font-weight:700;color:var(--muted)}
+  .transit-list{display:grid;gap:7px}
+  .transit-option{
+    width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);
+    border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .transit-option:hover{border-color:var(--teal)}
+  .transit-option[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal)}
+  .transit-option .to-left b{display:block;font-size:13.5px;color:var(--ink)}
+  .transit-option .to-left span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .transit-option .to-time{
+    flex:none;font-size:13px;font-weight:900;color:var(--teal-deep);
+    background:var(--card2);padding:4px 10px;border-radius:999px;white-space:nowrap;
+  }
+  .transit-option[aria-pressed="true"] .to-time{background:var(--teal);color:#fff}
 
   .gmap-link{
     display:inline-block;margin-top:10px;font-size:13px;font-weight:700;
@@ -358,7 +417,6 @@
   .timeline .tl-note{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:3px}
   .timeline .now-tag{font-size:11px;font-weight:900;color:#fff;background:var(--coral);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:1px}
 
-  /* 行程間空檔提示條 */
   .timeline li.tl-gap{display:flex;align-items:center;gap:18px;padding:3px 0;position:relative}
   .timeline li.tl-gap .tm{font-size:11px;color:var(--muted);font-weight:700}
   .timeline li.tl-gap .gap-dot{width:8px;height:8px;margin-left:3px;border-radius:50%;background:var(--line);flex:none;z-index:1}
@@ -367,7 +425,6 @@
     border:1px dashed var(--line);border-radius:999px;padding:3px 11px;background:var(--card);
   }
 
-  /* 即時時間紅線 */
   .timeline li.tl-now-line{display:flex;align-items:center;gap:12px;padding:4px 0;position:relative;z-index:2}
   .timeline li.tl-now-line .now-clock{
     width:52px;flex:none;text-align:right;font-size:11.5px;font-weight:900;color:var(--coral);
