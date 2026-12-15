@@ -193,7 +193,7 @@
   .scn[aria-pressed="true"] span{color:var(--ink)}
 
   /* main grid */
-  .main-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+  .main-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr);gap:18px;align-items:start}
   @media(max-width:900px){.main-grid{grid-template-columns:minmax(0,1fr)}}
   .panel{padding:24px;min-width:0}
   .progress-row{display:flex;align-items:center;gap:16px;margin-bottom:6px}
@@ -240,16 +240,42 @@
   .outfit-list b{display:block}
   .outfit-list span{color:var(--muted);font-size:13.5px}
 
+  /* 互動地圖與出發時間規劃 */
+  .map-box{border:1.5px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card2)}
+  .map-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .map-mode-btns{display:flex;gap:6px}
+  .map-pin-btn{
+    border:1.5px solid var(--line);background:var(--card);border-radius:999px;
+    padding:5px 12px;font-size:12.5px;font-weight:700;color:var(--muted);
+  }
+  .map-pin-btn.active-origin{background:#d9f2dc;border-color:#1a8a3c;color:#146c2e}
+  .map-pin-btn.active-dest{background:var(--coral-soft);border-color:var(--coral);color:var(--coral)}
+  .map-clear-btn{border:none;background:transparent;font-size:12px;font-weight:700;color:var(--muted);padding:4px 8px}
+  .map-clear-btn:hover{color:var(--coral)}
+  .route-map{width:100%;height:220px;z-index:1}
+
   .field{margin-bottom:16px}
   .field label{display:block;font-weight:700;font-size:14px;margin-bottom:8px}
   .field input[type="time"],.field input[type="text"],.field select{
-    width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:14px;
+    width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:14px;
     padding:0 14px;background:var(--card);font-size:16px;font-weight:700;
   }
   .route-input-row{display:flex;gap:8px}
-  .route-input-row input{flex:1;min-width:0;font-size:15px !important;font-weight:500 !important}
-  .route-gps-btn,.route-calc-btn{flex:none;padding:0 14px;min-height:50px;font-size:13.5px;white-space:nowrap}
+  .route-input-row input{flex:1;min-width:0;font-size:14.5px !important;font-weight:500 !important}
+  .route-gps-btn,.route-calc-btn{flex:none;padding:0 14px;min-height:48px;font-size:13.5px;white-space:nowrap}
   .route-status{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--teal-deep);font-weight:700}
+
+  /* 交通方式比較 6 宮格卡片 */
+  .mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mode-card{
+    text-align:left;background:var(--card2);border:1.5px solid var(--line);border-radius:13px;
+    padding:10px 12px;display:flex;flex-direction:column;gap:2px;transition:.15s;
+  }
+  .mode-card:hover{border-color:var(--teal)}
+  .mode-card[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal)}
+  .mode-card b{font-size:14px;color:var(--ink)}
+  .mode-card span{font-size:12.5px;font-weight:700;color:var(--teal-deep)}
+
   .gmap-link{
     display:inline-block;margin-top:10px;font-size:13px;font-weight:700;
     color:var(--teal-deep);text-decoration:underline;
@@ -259,7 +285,15 @@
   .calc-out{background:var(--teal-soft);border-radius:16px;padding:18px;text-align:center}
   .calc-out .k{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.06em}
   .calc-out .v{font-size:40px;font-weight:900;color:var(--teal-deep);line-height:1.2}
-  .calc-out p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
+  .calc-out p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
+
+  /* 倒推時間軸比例尺 */
+  .time-breakdown{margin:12px 0 6px;text-align:left}
+  .tb-labels{display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:var(--teal-deep);margin-bottom:4px}
+  .tb-bar{display:flex;height:22px;border-radius:999px;overflow:hidden;background:var(--card);border:1px solid var(--line);font-size:11px;font-weight:900}
+  .tb-seg{display:grid;place-items:center;white-space:nowrap;overflow:hidden;transition:width .2s}
+  .tb-seg.travel{background:var(--teal);color:#fff}
+  .tb-seg.buffer{background:var(--amber-soft);color:#7a5c00}
 
   /* timeline + assistant */
   .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
