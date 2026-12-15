@@ -1,6 +1,6 @@
 /* 智慧出門隨身管家 — script.js
    已整合系統即時時間、中央氣象署預報 API (F-C0032-001)、環境部 AQI API (含 3 秒超時自動備援)、
-   時分倒數顯示、空氣品質一鍵切回即時數據、出門清單初始全不勾選，以及輸入起訖點自動估算路程時間。 */
+   全站「時 + 分」時間格式、空氣品質一鍵切回即時數據、出門清單初始全不勾選，以及輸入起訖點自動估算路程時間。 */
 
 /* ========== 兩組官方 API 金鑰 ========== */
 var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
@@ -25,6 +25,16 @@ function formatLiveDateLine(cityName){
 }
 function toOfficialCityName(name){
   return name.replace(/^台/, '臺');
+}
+
+/* 統一將分鐘數轉換為「X 小時 Y 分鐘」格式 */
+function formatDuration(totalMins){
+  var mins = Math.max(0, Math.round(totalMins));
+  var h = Math.floor(mins / 60);
+  var m = mins % 60;
+  if (h > 0 && m > 0) return h + ' 小時 ' + m + ' 分鐘';
+  if (h > 0) return h + ' 小時';
+  return m + ' 分鐘';
 }
 
 var ICONS = {
@@ -290,8 +300,8 @@ var state = {
   airLive: null,
   airAqi: 82,
   isAirPreview: false,
-  routeCalc: null,       // { distanceKm, baseDriveMins, originLabel, destLabel }
-  originCoords: null     // { lat, lon, label }
+  routeCalc: null,
+  originCoords: null
 };
 if (stored && stored.scenarioId){
   for (var si = 0; si < SCENARIOS.length; si++){
@@ -480,7 +490,6 @@ function renderScenarios(){
 
 function selectScenario(scn, announce){
   state.scn = scn;
-  /* 修正 1：出門清單一開始全部不勾選（done: false） */
   state.items = scn.items.map(function(it){
     return { name:it[0], why:it[1], src:it[2], done:false };
   });
@@ -901,7 +910,7 @@ $('locateBtn').addEventListener('click', function(){
   }, { timeout:10000, maximumAge:600000 });
 });
 
-/* ---------- 修正 2：輸入起訖地點真實路程計算 + 多運具時間估算 ---------- */
+/* ---------- 輸入起訖地點真實路程計算 + 多運具時分估算 ---------- */
 var TRANSPORT_META = {
   moto: { label:'騎機車' },
   car:  { label:'開車' },
@@ -927,10 +936,10 @@ function calcTravelMinsForMode(modeKey){
   var drive = state.routeCalc.baseDriveMins;
   if (modeKey === 'car')  return Math.max(5, Math.round(drive * 1.15));
   if (modeKey === 'moto') return Math.max(4, Math.round(drive * 0.92));
-  if (modeKey === 'mrt')  return Math.max(10, Math.round(dist * 2.4 + 12)); // 含進站等車與步行
+  if (modeKey === 'mrt')  return Math.max(10, Math.round(dist * 2.4 + 12));
   if (modeKey === 'bus')  return Math.max(10, Math.round(drive * 1.65 + 6));
-  if (modeKey === 'bike') return Math.max(6, Math.round(dist * 4.5));        // 約 13 km/h
-  if (modeKey === 'walk') return Math.max(5, Math.round(dist * 13.5));       // 約 4.5 km/h
+  if (modeKey === 'bike') return Math.max(6, Math.round(dist * 4.5));
+  if (modeKey === 'walk') return Math.max(5, Math.round(dist * 13.5));
   return defaultMins;
 }
 
@@ -941,13 +950,12 @@ function updateTransportOptionLabels(){
     var key = sel.options[i].value;
     var mins = calcTravelMinsForMode(key);
     var prefix = state.routeCalc ? '' : '約 ';
-    sel.options[i].textContent = TRANSPORT_META[key].label + ' · ' + prefix + mins + ' 分鐘';
+    sel.options[i].textContent = TRANSPORT_META[key].label + ' · ' + prefix + formatDuration(mins);
   }
 }
 
 function geocodePlace(query){
   var q = query.trim();
-  // 若為 GPS 座標標記，直接使用已存座標
   if (q === '目前 GPS 位置' && state.originCoords){
     return Promise.resolve(state.originCoords);
   }
@@ -960,7 +968,6 @@ function geocodePlace(query){
       if (Array.isArray(arr) && arr.length > 0){
         return { lat:+arr[0].lat, lon:+arr[0].lon, label:q };
       }
-      // 第二次不加縣市前綴再搜一次全台地標
       var fallbackUrl = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(q);
       return fetch(fallbackUrl).then(function(r){ return r.json(); }).then(function(arr2){
         if (Array.isArray(arr2) && arr2.length > 0){
@@ -994,7 +1001,6 @@ function calculateRealRoute(){
           distKm = +(routeData.routes[0].distance / 1000).toFixed(1);
           baseMins = Math.max(3, Math.round(routeData.routes[0].duration / 60));
         } else {
-          // 直線距離 × 1.35 道路係數保底計算
           distKm = +(distanceKm(p1.lat, p1.lon, p2.lat, p2.lon) * 1.35).toFixed(1);
           baseMins = Math.max(5, Math.round(distKm * 2.2));
         }
@@ -1054,14 +1060,6 @@ if ($('originGpsBtn')){
   });
 }
 
-function formatDuration(totalMins){
-  var h = Math.floor(totalMins / 60);
-  var m = totalMins % 60;
-  if (h > 0 && m > 0) return h + ' 小時 ' + m + ' 分鐘';
-  if (h > 0) return h + ' 小時';
-  return m + ' 分鐘';
-}
-
 function updateCalc(){
   var arrive = parseTime($('arriveInput').value || state.scn.arrive);
   var modeKey = $('transportSelect') ? $('transportSelect').value : state.scn.modeKey;
@@ -1073,11 +1071,11 @@ function updateCalc(){
   setText('departMode', modeLabel);
   setText('statArrive', fmt(arrive));
   setText('statDest', destName);
-  setText('bufferVal', buffer + ' 分鐘');
+  setText('bufferVal', formatDuration(buffer));
   var depart = arrive - travel - buffer;
   setText('calcOut', fmt(depart));
   var distHint = state.routeCalc ? ('（路程約 ' + state.routeCalc.distanceKm + ' 公里）') : '';
-  setText('calcNote', modeLabel + '約 ' + travel + ' 分鐘' + distHint + '，預留 ' + buffer + ' 分鐘緩衝，' + fmt(arrive) + ' 準時抵達。');
+  setText('calcNote', modeLabel + '約 ' + formatDuration(travel) + distHint + '，預留 ' + formatDuration(buffer) + '緩衝，' + fmt(arrive) + ' 準時抵達。');
   setText('departTime', fmt(depart));
   setText('statDepart', fmt(depart));
   var diff = depart - getNowMinutes();
@@ -1085,7 +1083,7 @@ function updateCalc(){
     (diff === 0 ? '就是現在，出發！' : '已超過建議時間 ' + formatDuration(-diff)));
   var aqTag = state.isAirPreview ? 'AQI 預覽 ' : 'AQI ';
   setText('departNote', '前往' + destName + '，' + modeLabel +
-    '約 ' + travel + ' 分鐘。空氣' + aqiLevel(state.airAqi).label +
+    '約 ' + formatDuration(travel) + '。空氣' + aqiLevel(state.airAqi).label +
     '（' + aqTag + state.airAqi + '），' + airShortText() +
     '。出發前記得再確認一次清單。');
 }
