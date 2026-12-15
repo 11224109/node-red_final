@@ -28,39 +28,57 @@
     font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
     padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
     -webkit-font-smoothing:antialiased;
+    min-height:100vh;
   }
   button,input,select{font:inherit;color:inherit}
   button{cursor:pointer}
   .wrap{max-width:1180px;margin:0 auto;padding:0 20px 56px}
 
-  /* ---------- top nav ---------- */
+  /* ---------- top nav（分頁切換列） ---------- */
   nav{
     position:sticky;top:0;z-index:50;
-    background:color-mix(in srgb,var(--bg) 82%,transparent);
+    background:color-mix(in srgb,var(--bg) 88%,transparent);
     backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
     border-bottom:1px solid var(--line);
   }
   .nav-in{max-width:1180px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.02em;white-space:nowrap}
+  .brand-btn{
+    display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.02em;
+    white-space:nowrap;border:none;background:transparent;padding:0;text-align:left;
+  }
   .brand .mark{width:34px;height:34px;border-radius:11px;background:var(--teal);display:grid;place-items:center;color:#fff;flex:none}
   .brand small{display:block;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.14em}
-  .nav-links{margin-left:auto;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+  .nav-links{margin-left:auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
   .nav-links::-webkit-scrollbar{display:none}
-  .nav-links a{
-    color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;
-    padding:10px 14px;border-radius:999px;white-space:nowrap;min-height:40px;display:flex;align-items:center;
+  .nav-tab{
+    border:1.5px solid transparent;background:transparent;
+    color:var(--muted);font-weight:700;font-size:14px;
+    padding:8px 15px;border-radius:999px;white-space:nowrap;min-height:40px;
+    display:inline-flex;align-items:center;transition:.15s;
   }
-  .nav-links a:hover{background:var(--teal-soft);color:var(--teal-deep)}
+  .nav-tab:hover{background:var(--teal-soft);color:var(--teal-deep)}
+  .nav-tab.active{
+    background:var(--teal);color:#fff;font-weight:900;
+    box-shadow:0 4px 12px rgba(13,122,102,.25);
+  }
   .demo-badge{font-size:12px;font-weight:700;color:var(--amber);background:var(--amber-soft);padding:6px 12px;border-radius:999px;white-space:nowrap}
   @media(max-width:760px){
     .brand small{display:none}.demo-badge{display:none}
-    .nav-in{flex-wrap:wrap;row-gap:2px;padding-bottom:6px}
-    .nav-links{order:3;width:100%;margin-left:0;overflow:visible;flex-wrap:wrap}
-    .nav-links a{padding:8px 11px;font-size:13.5px}
+    .nav-in{flex-wrap:wrap;row-gap:6px;padding-bottom:8px}
+    .nav-links{order:3;width:100%;margin-left:0;overflow-x:auto;padding-bottom:2px}
+    .nav-tab{padding:7px 12px;font-size:13.5px}
   }
 
-  /* ---------- hero ---------- */
-  .hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;margin-top:26px}
+  /* ---------- 分頁容器切換動畫 ---------- */
+  .tab-view{margin-top:26px;animation:tabFadeIn .22s ease}
+  .tab-view[hidden]{display:none !important}
+  @keyframes tabFadeIn{
+    from{opacity:0;transform:translateY(6px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+
+  /* ---------- hero（今日總覽） ---------- */
+  .hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px}
   @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
   .hero-main{padding:30px 32px;position:relative;overflow:hidden}
@@ -72,12 +90,27 @@
   .summary b{color:var(--ink)}
   .today-brief{margin-top:16px;position:relative;z-index:1;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:14.5px;line-height:1.75;color:var(--muted)}
   .today-brief b{color:var(--teal-deep)}
-  .hero-stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px;position:relative;z-index:1}
+  .hero-stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px;position:relative;z-index:1}
   .stat{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:12px 18px;min-width:128px}
   .stat .k{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.08em}
   .stat .v{font-size:24px;font-weight:900;margin-top:2px}
   .stat .v small{font-size:13px;font-weight:700;color:var(--muted)}
   .stat.hot .v{color:var(--coral)}
+
+  /* 今日總覽快速跳轉卡片 */
+  .quick-nav-grid{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+    margin-top:22px;position:relative;z-index:1;
+  }
+  @media(max-width:600px){.quick-nav-grid{grid-template-columns:minmax(0,1fr)}}
+  .qnav-card{
+    text-align:left;background:var(--card);border:1.5px solid var(--line);
+    border-radius:15px;padding:12px 15px;display:flex;flex-direction:column;gap:3px;
+    transition:.15s;
+  }
+  .qnav-card:hover{border-color:var(--teal);background:var(--teal-soft);transform:translateY(-1px)}
+  .qnav-card b{font-size:14.5px;color:var(--ink)}
+  .qnav-card span{font-size:12.5px;color:var(--muted)}
 
   .side-stack{display:grid;gap:18px}
   .weather{padding:22px 24px}
@@ -102,8 +135,8 @@
   .locate-btn:disabled{opacity:.55;cursor:wait}
   .wx-status{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.6;min-height:1.6em}
 
-  /* 空氣品質 */
-  .air{margin-top:18px;padding:24px 28px;display:grid;grid-template-columns:205px minmax(0,1fr) 252px;gap:28px;align-items:start;scroll-margin-top:84px}
+  /* 空氣品質與每小時趨勢折線／長條圖 */
+  .air{padding:24px 28px;display:grid;grid-template-columns:205px minmax(0,1fr) 252px;gap:28px;align-items:start}
   @media(max-width:980px){
     .air{grid-template-columns:190px minmax(0,1fr)}
     .aq-side{grid-column:1/-1}
@@ -160,6 +193,20 @@
   .aq-action{width:100%;margin-top:12px}
   .aq-action:disabled{opacity:.55;cursor:default}
 
+  /* 每小時趨勢圖雙卡 */
+  .trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+  @media(max-width:900px){.trend-grid{grid-template-columns:minmax(0,1fr)}}
+  .trend-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:10px}
+  .trend-legend span{display:inline-flex;align-items:center;gap:6px}
+  .lg-line{display:inline-block;width:16px;height:3px;border-radius:99px;background:var(--coral)}
+  .lg-bar-rain{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--blue)}
+  .lg-aqi-good{display:inline-block;width:12px;height:12px;border-radius:3px;background:#2fbf5a}
+  .lg-aqi-mod{display:inline-block;width:12px;height:12px;border-radius:3px;background:#e9a13b}
+  .lg-aqi-usg{display:inline-block;width:12px;height:12px;border-radius:3px;background:#f0643c}
+  .chart-wrap{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:14px 12px 10px;overflow-x:auto}
+  .chart-loading{padding:36px 12px;text-align:center;color:var(--muted);font-size:14px}
+  .trend-svg{width:100%;min-width:420px;height:190px;display:block}
+
   .depart{padding:22px 24px;background:var(--teal);border-color:var(--teal);color:#eafff7}
   @media (prefers-color-scheme: dark){.depart{background:#0f4a3e;border-color:#0f4a3e}}
   .depart .card-head h2{color:#fff}
@@ -170,10 +217,9 @@
   .depart p{margin:12px 0 0;line-height:1.7;color:#d8f3e9;font-size:14.5px}
 
   /* ---------- sections ---------- */
-  section{margin-top:40px;scroll-margin-top:84px}
   .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .sec-head h2{font-family:"Noto Serif TC",serif;font-size:26px;margin:0}
-  .sec-head p{margin:6px 0 0;color:var(--muted);line-height:1.65;max-width:44em}
+  .sec-head p{margin:6px 0 0;color:var(--muted);line-height:1.65;max-width:48em}
 
   /* scenario grid */
   .scenarios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
@@ -192,7 +238,7 @@
   .scn[aria-pressed="true"]{border-color:var(--teal);background:var(--teal-soft)}
   .scn[aria-pressed="true"] span{color:var(--ink)}
 
-  /* main grid */
+  /* main grid（清單 + 穿搭） */
   .main-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr);gap:18px;align-items:start}
   @media(max-width:900px){.main-grid{grid-template-columns:minmax(0,1fr)}}
   .panel{padding:24px;min-width:0}
@@ -232,13 +278,16 @@
   .ready-btn{width:100%;margin-top:16px;min-height:56px;font-size:17px;border-radius:16px}
   .ready-btn.all{background:var(--coral)}
 
-  /* outfit + planner */
   .stack{display:grid;gap:18px}
   .outfit-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
   .outfit-list li{display:flex;gap:12px;line-height:1.65;font-size:15px}
   .outfit-list .dot{width:34px;height:34px;border-radius:11px;flex:none;display:grid;place-items:center;background:var(--amber-soft);color:var(--amber)}
   .outfit-list b{display:block}
   .outfit-list span{color:var(--muted);font-size:13.5px}
+
+  /* 出發時間規劃雙欄佈局 */
+  .planner-split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+  @media(max-width:900px){.planner-split{grid-template-columns:minmax(0,1fr)}}
 
   /* 像 Google Maps 的互動地圖與搜尋列 */
   .map-box{border:1.5px solid var(--line);border-radius:16px;overflow:visible;background:var(--card2);position:relative}
@@ -271,7 +320,7 @@
   .mpc-btn.origin{background:#1a8a3c}
   .mpc-btn.dest{background:var(--coral)}
 
-  .route-map{width:100%;height:230px;z-index:1}
+  .route-map{width:100%;height:280px;z-index:1}
   .map-toolbar{
     display:flex;align-items:center;justify-content:space-between;gap:8px;
     padding:8px 10px;border-top:1px solid var(--line);border-radius:0 0 14px 14px;flex-wrap:wrap;
@@ -338,7 +387,6 @@
   .route-gps-btn,.route-calc-btn{flex:none;padding:0 14px;min-height:48px;font-size:13.5px;white-space:nowrap}
   .route-status{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--teal-deep);font-weight:700}
 
-  /* 交通方式主類別卡片 */
   .mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .mode-card{
     text-align:left;background:var(--card2);border:1.5px solid var(--line);border-radius:13px;
@@ -349,7 +397,6 @@
   .mode-card b{font-size:14px;color:var(--ink)}
   .mode-card span{font-size:12.5px;font-weight:700;color:var(--teal-deep)}
 
-  /* 大眾交通工具細分方案列表（捷運、公車、火車、高鐵等） */
   .transit-options-box{
     margin-bottom:16px;background:var(--card2);border:1.5px solid var(--teal);
     border-radius:15px;padding:12px;
@@ -387,7 +434,6 @@
   .calc-out .v{font-size:40px;font-weight:900;color:var(--teal-deep);line-height:1.2}
   .calc-out p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
 
-  /* 倒推時間軸比例尺 */
   .time-breakdown{margin:12px 0 6px;text-align:left}
   .tb-labels{display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:var(--teal-deep);margin-bottom:4px}
   .tb-bar{display:flex;height:22px;border-radius:999px;overflow:hidden;background:var(--card);border:1px solid var(--line);font-size:11px;font-weight:900}
@@ -487,14 +533,6 @@
   }
   .sf-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
   .sf-actions .btn{min-height:46px;padding:0 20px}
-
-  /* flow strip */
-  .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-  @media(max-width:900px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .step{padding:22px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line)}
-  .step .no{font-family:"Noto Serif TC",serif;font-size:30px;font-weight:900;color:var(--teal)}
-  .step b{display:block;font-size:16.5px;margin:8px 0 6px}
-  .step p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
 
   footer{margin-top:48px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.8}
   .toast{

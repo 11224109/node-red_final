@@ -16,19 +16,19 @@
 
 <nav aria-label="主要導覽">
   <div class="nav-in">
-    <div class="brand">
+    <button type="button" class="brand brand-btn" data-tab="today" title="回到今日總覽">
       <span class="mark" aria-hidden="true">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><circle cx="13.5" cy="12" r="1" fill="currentColor"/></svg>
       </span>
       <span>出門管家<small>GO-OUT ASSISTANT</small></span>
-    </div>
-    <div class="nav-links">
-      <a href="#today">今日總覽</a>
-      <a href="#air">空氣品質</a>
-      <a href="#scenarios">情境中心</a>
-      <a href="#checklist">出門清單</a>
-      <a href="#planner">出發規劃</a>
-      <a href="#assistant">智慧管家</a>
+    </button>
+    <div class="nav-links" role="tablist" aria-label="功能分頁切換">
+      <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-tab="today">今日總覽</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="air">天氣與空品</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="scenarios">情境中心</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="checklist">出門清單</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="planner">出發規劃</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="assistant">行程與管家</button>
     </div>
     <span class="demo-badge">行程存在此瀏覽器</span>
   </div>
@@ -36,86 +36,149 @@
 
 <div class="wrap">
 
-  <!-- ===== 今日總覽 ===== -->
-  <div class="hero" id="today">
-    <div class="card hero-main">
-      <div class="date-line" id="dateLine">載入中…</div>
-      <h1>早安，今天去<span class="hl" id="heroScenario">上學</span>，<br>我都幫你想好了。</h1>
-      <p class="summary" id="heroSummary"></p>
-      <div class="today-brief" id="todayBrief" aria-live="polite"></div>
-      <div class="hero-stats">
-        <div class="stat"><div class="k">目的地</div><div class="v" id="statDest" style="font-size:19px;padding-top:4px">—</div></div>
-        <div class="stat"><div class="k">抵達時間</div><div class="v" id="statArrive">—</div></div>
-        <div class="stat hot"><div class="k">最晚出門</div><div class="v" id="statDepart">—</div></div>
-        <div class="stat"><div class="k">清單進度</div><div class="v"><span id="statDone">0</span><small id="statTotal"> / 0 項</small></div></div>
-      </div>
-    </div>
+  <!-- ===== 分頁 1：今日總覽（預設主畫面） ===== -->
+  <div class="tab-view active" id="view-today" role="tabpanel">
+    <div class="hero" id="today">
+      <div class="card hero-main">
+        <div class="date-line" id="dateLine">載入中…</div>
+        <h1>早安，今天去<span class="hl" id="heroScenario">上學</span>，<br>我都幫你想好了。</h1>
+        <p class="summary" id="heroSummary"></p>
+        <div class="today-brief" id="todayBrief" aria-live="polite"></div>
+        <div class="hero-stats">
+          <div class="stat"><div class="k">目的地</div><div class="v" id="statDest" style="font-size:19px;padding-top:4px">—</div></div>
+          <div class="stat"><div class="k">抵達時間</div><div class="v" id="statArrive">—</div></div>
+          <div class="stat hot"><div class="k">最晚出門</div><div class="v" id="statDepart">—</div></div>
+          <div class="stat"><div class="k">清單進度</div><div class="v"><span id="statDone">0</span><small id="statTotal"> / 0 項</small></div></div>
+        </div>
 
-    <div class="side-stack">
-      <div class="card weather">
-        <div class="card-head"><h2>天氣地點</h2><span class="tag" id="wxSourceTag">中央氣象署</span></div>
-        <div class="wx-controls">
-          <select id="citySelect" aria-label="選擇天氣地點"></select>
-          <button type="button" class="locate-btn" id="locateBtn">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            自動定位
+        <!-- 今日總覽快速跳轉卡片 -->
+        <div class="quick-nav-grid" aria-label="快速前往功能分頁">
+          <button type="button" class="qnav-card" data-tab="air">
+            <b>🌤️ 天氣與空品趨勢</b>
+            <span>查看每小時氣溫折線、降雨機率與 AQI 變化</span>
+          </button>
+          <button type="button" class="qnav-card" data-tab="scenarios">
+            <b>🎯 切換出門情境</b>
+            <span>上學、上班、運動、約會、旅行等 8 種情境</span>
+          </button>
+          <button type="button" class="qnav-card" data-tab="checklist">
+            <b>✅ 檢查出門清單</b>
+            <span>逐項勾選隨身物品與查看穿搭建議</span>
+          </button>
+          <button type="button" class="qnav-card" data-tab="planner">
+            <b>🗺️ 地圖與交通規劃</b>
+            <span>搜尋地點飛過去、比較大眾交通工具方案</span>
           </button>
         </div>
-        <p class="wx-status" id="wxStatus" aria-live="polite"></p>
-        <div class="wx-empty" id="wxBox">正在讀取即時天氣資料…</div>
       </div>
 
-      <div class="card depart">
-        <div class="card-head"><h2>出發提醒</h2><span class="tag" id="departMode">大眾交通工具</span></div>
-        <div class="depart-big">
-          <span class="time" id="departTime">8:12</span>
-          <span class="cd" id="departCd">計算中…</span>
+      <div class="side-stack">
+        <div class="card weather">
+          <div class="card-head"><h2>天氣地點</h2><span class="tag" id="wxSourceTag">中央氣象署</span></div>
+          <div class="wx-controls">
+            <select id="citySelect" aria-label="選擇天氣地點"></select>
+            <button type="button" class="locate-btn" id="locateBtn">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              自動定位
+            </button>
+          </div>
+          <p class="wx-status" id="wxStatus" aria-live="polite"></p>
+          <div class="wx-empty" id="wxBox">正在讀取即時天氣資料…</div>
         </div>
-        <p id="departNote"></p>
+
+        <div class="card depart">
+          <div class="card-head"><h2>出發提醒</h2><span class="tag" id="departMode">大眾交通工具</span></div>
+          <div class="depart-big">
+            <span class="time" id="departTime">8:12</span>
+            <span class="cd" id="departCd">計算中…</span>
+          </div>
+          <p id="departNote"></p>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- ===== 空氣品質（環境部 AQI） ===== -->
-  <div class="card air" id="air" data-level="moderate">
-    <div>
-      <div class="aq-title">
-        <h2>空氣品質</h2>
-        <span class="aq-api-tag" id="aqApiTag">環境部 AQI · 連線中</span>
+  <!-- ===== 分頁 2：天氣與空氣品質（含每小時趨勢折線／長條圖） ===== -->
+  <div class="tab-view" id="view-air" role="tabpanel" hidden>
+    <div class="sec-head">
+      <div>
+        <h2>天氣與空氣品質趨勢</h2>
+        <p>掌握即時空氣品質指標與未來 24 小時氣溫折線、降雨機率長條與 AQI 變化，決定出門穿搭與是否戴口罩。</p>
       </div>
-      <p class="aq-city" id="aqCity">台北市 · 依目前選擇地點</p>
-      <div class="aq-main">
-        <span class="aq-num" id="aqNum">--</span>
-        <span class="aq-level" id="aqLevel">讀取中</span>
-      </div>
-      <p class="aq-note" id="aqNote">資料來源：環境部環境資料開放平臺即時 AQI 監測站。</p>
     </div>
-    <div class="aq-advice">
-      <b id="aqAdviceTitle">出門建議</b>
-      <p id="aqAdvice" aria-live="polite"></p>
-      <div class="gauge" aria-hidden="true"><span class="gauge-marker" id="aqMarker"></span></div>
-      <div class="gauge-labels" aria-hidden="true">
-        <span style="left:1%">0</span><span style="left:14.3%">50</span><span style="left:28.6%">100</span><span style="left:42.9%">150</span><span style="left:57.1%">200</span><span style="left:85.7%">300</span>
+
+    <div class="card air" id="air" data-level="moderate">
+      <div>
+        <div class="aq-title">
+          <h2>空氣品質</h2>
+          <span class="aq-api-tag" id="aqApiTag">環境部 AQI · 連線中</span>
+        </div>
+        <p class="aq-city" id="aqCity">台北市 · 依目前選擇地點</p>
+        <div class="aq-main">
+          <span class="aq-num" id="aqNum">--</span>
+          <span class="aq-level" id="aqLevel">讀取中</span>
+        </div>
+        <p class="aq-note" id="aqNote">資料來源：環境部環境資料開放平臺即時 AQI 監測站。</p>
       </div>
-      <div class="aq-range-row">
-        <label for="aqRange">拖動預覽不同 AQI 的建議</label>
-        <output id="aqRangeVal" for="aqRange">--</output>
+      <div class="aq-advice">
+        <b id="aqAdviceTitle">出門建議</b>
+        <p id="aqAdvice" aria-live="polite"></p>
+        <div class="gauge" aria-hidden="true"><span class="gauge-marker" id="aqMarker"></span></div>
+        <div class="gauge-labels" aria-hidden="true">
+          <span style="left:1%">0</span><span style="left:14.3%">50</span><span style="left:28.6%">100</span><span style="left:42.9%">150</span><span style="left:57.1%">200</span><span style="left:85.7%">300</span>
+        </div>
+        <div class="aq-range-row">
+          <label for="aqRange">拖動預覽不同 AQI 的建議</label>
+          <output id="aqRangeVal" for="aqRange">--</output>
+        </div>
+        <input type="range" id="aqRange" min="0" max="350" step="1" value="50">
       </div>
-      <input type="range" id="aqRange" min="0" max="350" step="1" value="50">
+      <div class="aq-side">
+        <div class="aq-metrics">
+          <div class="aq-metric"><div class="k">PM2.5</div><div class="v" id="aqPm25">-- <small>µg/m³</small></div></div>
+          <div class="aq-metric"><div class="k">PM10</div><div class="v" id="aqPm10">-- <small>µg/m³</small></div></div>
+          <div class="aq-metric"><div class="k">主要污染物</div><div class="v" id="aqPollutant">--</div></div>
+          <div class="aq-metric"><div class="k">監測站</div><div class="v" id="aqStation">讀取中</div></div>
+        </div>
+        <button type="button" class="btn ghost aq-action" id="aqActionBtn" disabled>目前不需特別準備口罩</button>
+      </div>
     </div>
-    <div class="aq-side">
-      <div class="aq-metrics">
-        <div class="aq-metric"><div class="k">PM2.5</div><div class="v" id="aqPm25">-- <small>µg/m³</small></div></div>
-        <div class="aq-metric"><div class="k">PM10</div><div class="v" id="aqPm10">-- <small>µg/m³</small></div></div>
-        <div class="aq-metric"><div class="k">主要污染物</div><div class="v" id="aqPollutant">--</div></div>
-        <div class="aq-metric"><div class="k">監測站</div><div class="v" id="aqStation">讀取中</div></div>
+
+    <!-- 每小時趨勢折線／長條圖雙卡 -->
+    <div class="trend-grid">
+      <div class="card panel">
+        <div class="card-head">
+          <h2>每小時氣溫折線 ＆ 降雨機率長條圖</h2>
+          <span class="tag" id="wxTrendTag">未來 24 小時預報</span>
+        </div>
+        <div class="trend-legend">
+          <span><i class="lg-line"></i> 氣溫 (°C)</span>
+          <span><i class="lg-bar-rain"></i> 降雨機率 (%)</span>
+        </div>
+        <div class="chart-wrap" id="wxTrendChart" aria-label="每小時氣溫折線與降雨機率長條圖">
+          <div class="chart-loading">正在載入每小時氣象趨勢…</div>
+        </div>
       </div>
-      <button type="button" class="btn ghost aq-action" id="aqActionBtn" disabled>目前不需特別準備口罩</button>
+
+      <div class="card panel">
+        <div class="card-head">
+          <h2>每小時空氣品質 (AQI) 趨勢長條圖</h2>
+          <span class="tag" id="aqTrendTag">未來 24 小時預報</span>
+        </div>
+        <div class="trend-legend">
+          <span><i class="lg-aqi-good"></i> 良好 (0–50)</span>
+          <span><i class="lg-aqi-mod"></i> 普通 (51–100)</span>
+          <span><i class="lg-aqi-usg"></i> 敏感注意 (101+)</span>
+        </div>
+        <div class="chart-wrap" id="aqTrendChart" aria-label="每小時空氣品質 AQI 趨勢長條圖">
+          <div class="chart-loading">正在載入每小時空氣品質趨勢…</div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- ===== 情境中心 ===== -->
-  <section id="scenarios">
+  <!-- ===== 分頁 3：情境中心 ===== -->
+  <div class="tab-view" id="view-scenarios" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
         <h2>情境中心</h2>
@@ -123,13 +186,13 @@
       </div>
     </div>
     <div class="scenarios" id="scenarioGrid" role="group" aria-label="選擇出門情境"></div>
-  </section>
+  </div>
 
-  <!-- ===== 清單 + 穿搭/規劃 ===== -->
-  <section id="checklist">
+  <!-- ===== 分頁 4：智慧出門清單與穿搭 ===== -->
+  <div class="tab-view" id="view-checklist" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
-        <h2>智慧出門清單</h2>
+        <h2>智慧出門清單與穿搭建議</h2>
         <p>情境模板自動列出要帶的東西。逐項點選確認，也可以自己加一項。</p>
       </div>
     </div>
@@ -155,11 +218,24 @@
           <div class="card-head"><h2>穿搭與提醒</h2><span class="tag" id="outfitTag">依情境生成</span></div>
           <ul class="outfit-list" id="outfitEl"></ul>
         </div>
+      </div>
+    </div>
+  </div>
 
-        <div class="card panel" id="planner" style="scroll-margin-top:84px">
-          <div class="card-head"><h2>出發時間規劃</h2><span class="tag" id="routeTag">搜尋地圖或點選地點</span></div>
+  <!-- ===== 分頁 5：出發時間規劃與互動地圖 ===== -->
+  <div class="tab-view" id="view-planner" role="tabpanel" hidden>
+    <div class="sec-head">
+      <div>
+        <h2>出發時間規劃與互動地圖</h2>
+        <p>像 Google Maps 一樣搜尋地點直接飛過去，選擇交通方式並檢視所有可到達的大眾運輸方案。</p>
+      </div>
+    </div>
+    <div class="card panel" id="planner">
+      <div class="card-head"><h2>出發時間規劃</h2><span class="tag" id="routeTag">搜尋地圖或點選地點</span></div>
 
-          <!-- 像 Google Maps 的互動地圖探索框 -->
+      <div class="planner-split">
+        <!-- 左半：互動地圖與搜尋 -->
+        <div class="planner-left">
           <div class="map-box">
             <form class="map-search-bar" id="mapQuickSearchForm">
               <input type="text" id="mapQuickSearchInput" placeholder="搜尋地圖地點直接跳過去，例如：嘉義火車站、台北101" autocomplete="off" maxlength="60">
@@ -167,7 +243,6 @@
             </form>
             <ul class="ac-list map-ac-list" id="mapQuickAcList" hidden></ul>
 
-            <!-- 搜尋結果預覽浮動卡片 -->
             <div class="map-place-card" id="mapPlaceCard" hidden>
               <div class="mpc-info">
                 <b id="mpcTitle">地點名稱</b>
@@ -190,7 +265,6 @@
             </div>
           </div>
 
-          <!-- 常用地點快捷膠囊 -->
           <div class="saved-places-bar">
             <div class="saved-places-head">
               <span>常用地點一鍵套用</span>
@@ -198,8 +272,11 @@
             </div>
             <div class="saved-places-chips" id="savedPlacesChips"></div>
           </div>
+        </div>
 
-          <div class="field autocomplete-wrap" style="margin-top:12px">
+        <!-- 右半：起訖點、大眾運輸方案與倒推時間 -->
+        <div class="planner-right">
+          <div class="field autocomplete-wrap">
             <label for="originInput">出發地（綠色標記）</label>
             <div class="route-input-row">
               <input type="text" id="originInput" placeholder="搜尋地圖、點地圖或輸入出發地" autocomplete="off" maxlength="50">
@@ -223,13 +300,11 @@
             <input type="time" id="arriveInput" value="09:00">
           </div>
 
-          <!-- 交通方式主類別（大眾交通工具已合併捷運與公車） -->
           <div class="field">
             <label>選擇交通方式</label>
             <div class="mode-grid" id="modeGrid" role="group" aria-label="選擇交通方式"></div>
           </div>
 
-          <!-- 大眾交通工具細分方案（自動算出公車、捷運、火車、高鐵等可到達方式供選擇） -->
           <div class="transit-options-box" id="transitOptionsBox">
             <div class="transit-box-head">
               <b>可到達的大眾運輸方式</b>
@@ -247,7 +322,6 @@
             <div class="k">最晚出門時間</div>
             <div class="v" id="calcOut">8:12</div>
 
-            <!-- 倒推時間軸視覺比例尺 -->
             <div class="time-breakdown" aria-hidden="true">
               <div class="tb-labels">
                 <span id="tbDepart">8:12 出發</span>
@@ -265,10 +339,10 @@
         </div>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- ===== 行程 + 智慧管家 ===== -->
-  <section id="assistant">
+  <!-- ===== 分頁 6：今日行程與智慧管家 ===== -->
+  <div class="tab-view" id="view-assistant" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
         <h2>今日行程與智慧管家</h2>
@@ -323,33 +397,17 @@
         </form>
       </div>
     </div>
-  </section>
-
-  <!-- ===== 使用流程 ===== -->
-  <section>
-    <div class="sec-head">
-      <div>
-        <h2>怎麼運作</h2>
-        <p>一個引擎，涵蓋所有日常生活情境——不用為每種出門目的各做一個功能。</p>
-      </div>
-    </div>
-    <div class="flow">
-      <div class="step"><div class="no">一</div><b>選情境</b><p>上學、上班、運動、約會、旅行……從 8 種常用情境中選擇，一鍵套用。</p></div>
-      <div class="step"><div class="no">二</div><b>智慧生成</b><p>結合情境模板、行程與空氣品質，自動列出要帶的東西和穿搭建議。</p></div>
-      <div class="step"><div class="no">三</div><b>勾選確認</b><p>出門前逐項檢查，進度一目了然，沒帶的東西會被特別提醒。</p></div>
-      <div class="step"><div class="no">四</div><b>準時出發</b><p>在地圖直接搜尋地點、比較捷運、公車、火車等大眾運輸方案並算出最晚出門時刻。</p></div>
-    </div>
-  </section>
+  </div>
 
   <footer>
     智慧出門隨身管家 · 專題原型<br>
-    行程、常用地點與天氣位置儲存在這台裝置的瀏覽器中；天氣由中央氣象署提供，空氣品質由環境部提供。
+    行程、常用地點與天氣位置儲存在這台裝置的瀏覽器中；天氣由中央氣象署與氣象預報提供，空氣品質由環境部提供。
   </footer>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="script.js?v=9"></script>
+<script src="script.js?v=10"></script>
 </body>
 </html>

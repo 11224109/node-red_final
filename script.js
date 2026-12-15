@@ -1,8 +1,8 @@
 /* 智慧出門隨身管家 — script.js
    整合：
-   1. Google Maps 風格地圖搜尋跳轉 (flyTo) + 點選設為起訖點
-   2. 「大眾交通工具」合併捷運與公車，背後依距離與都會圈智慧算出捷運、公車、火車、高鐵等可到達方式供選擇
-   3. 常用地點快捷膠囊 + 今日行程甘特時段、空檔計算與即時時間紅線 */
+   1. 分頁式畫面切換（主畫面為今日總覽，點擊導覽列或快速卡片跳轉該功能分頁）
+   2. 天氣與空氣品質「每小時趨勢折線／長條圖」（SVG 氣溫折線＋降雨長條、每小時 AQI 長條）
+   3. Google Maps 風格地圖搜尋跳轉 (flyTo) + 「大眾交通工具」多方案展開 */
 
 var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
 var MOENV_API_KEY = '1911cdd6-6252-49b9-a508-2de801230978';
@@ -51,7 +51,6 @@ var ICONS = {
   check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 };
 
-/* 情境資料（大眾交通工具統一為 transit，並預設對應子方案） */
 var SCENARIOS = [
   { id:'school', label:'上學', icon:'book', desc:'筆電、課本、學生證一次帶齊',
     dest:'學校教室', arrive:'09:00', travel:38, modeKey:'transit', transitSubId:'mrt', mode:'大眾交通工具',
@@ -306,6 +305,7 @@ function loadStored(){
 
 var stored = loadStored();
 var state = {
+  activeTab: 'today',
   scn: SCENARIOS[0],
   items: [],
   schedules: stored ? stored.schedules : seedAllSchedules(),
@@ -314,6 +314,8 @@ var state = {
   locationId: (stored && lookupCity(stored.locationId)) ? stored.locationId : 'taipei',
   restoredLocation: !!(stored && lookupCity(stored.locationId)),
   weather: null,
+  hourlyWx: null,
+  hourlyAq: null,
   airLive: null,
   airAqi: 82,
   isAirPreview: false,
@@ -380,6 +382,42 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
+
+/* ---------- 分頁式畫面切換（主畫面為今日總覽） ---------- */
+function switchTab(tabName){
+  var validTabs = ['today','air','scenarios','checklist','planner','assistant'];
+  if (validTabs.indexOf(tabName) < 0) tabName = 'today';
+  state.activeTab = tabName;
+
+  var navBtns = document.querySelectorAll('.nav-tab');
+  for (var i = 0; i < navBtns.length; i++){
+    var isMatch = navBtns[i].getAttribute('data-tab') === tabName;
+    navBtns[i].classList.toggle('active', isMatch);
+    navBtns[i].setAttribute('aria-selected', isMatch ? 'true' : 'false');
+  }
+
+  for (var j = 0; j < validTabs.length; j++){
+    var panel = $('view-' + validTabs[j]);
+    if (panel){
+      var show = validTabs[j] === tabName;
+      panel.hidden = !show;
+      panel.classList.toggle('active', show);
+    }
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (tabName === 'planner' && routeMap){
+    setTimeout(function(){ routeMap.invalidateSize(); }, 80);
+  }
+}
+
+document.addEventListener('click', function(e){
+  var trigger = e.target.closest('[data-tab]');
+  if (trigger){
+    switchTab(trigger.getAttribute('data-tab'));
+  }
+});
 
 /* ---------- 像 Google Maps 一樣的地圖搜尋直接跳轉 (flyTo) ---------- */
 var routeMap = null;
@@ -485,7 +523,6 @@ if ($('mpcSetDestBtn')){
   });
 }
 
-/* ---------- 常用地點快捷膠囊 + 輸入即時下拉補全 ---------- */
 function renderSavedPlaces(){
   var wrap = $('savedPlacesChips');
   if (!wrap) return;
@@ -753,7 +790,7 @@ if ($('clearMapBtn')){
   $('clearMapBtn').addEventListener('click', clearMapMarkers);
 }
 
-/* ---------- 中央氣象署 & 環境部即時 API ---------- */
+/* ---------- 中央氣象署 & 環境部即時 API + 每小時趨勢折線／長條圖 ---------- */
 function renderWeatherBox(){
   var box = $('wxBox');
   if (!box) return;
@@ -771,9 +808,193 @@ function renderWeatherBox(){
     '</div>';
 }
 
+/* 繪製「每小時氣溫折線 ＋ 降雨機率長條」SVG 圖表 */
+function renderHourlyWeatherChart(){
+  var wrap = $('wxTrendChart');
+  if (!wrap) return;
+  var pts = state.hourlyWx;
+  if (!Array.isArray(pts) || !pts.length){
+    wrap.innerHTML = '<div class="chart-loading">正在載入每小時氣象趨勢…</div>';
+    return;
+  }
+
+  var W = 560, H = 195;
+  var padL = 32, padR = 20, padT = 28, padB = 34;
+  var plotW = W - padL - padR;
+  var plotH = H - padT - padB;
+
+  var temps = pts.map(function(p){ return p.temp; });
+  var minT = Math.min.apply(null, temps) - 2;
+  var maxT = Math.max.apply(null, temps) + 2;
+  if (maxT - minT < 4){ minT -= 2; maxT += 2; }
+
+  var stepX = plotW / pts.length;
+  var barW = Math.min(26, stepX * 0.48);
+
+  var gridHtml = '';
+  for (var g = 0; g <= 2; g++){
+    var gy = padT + (plotH * g / 2);
+    gridHtml += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="var(--line)" stroke-dasharray="3,3" />';
+  }
+
+  var barsHtml = '';
+  var labelsHtml = '';
+  var lineCoords = [];
+
+  pts.forEach(function(p, idx){
+    var cx = padL + stepX * (idx + 0.5);
+    // 降雨機率長條 (0~100%)
+    var popH = (Math.max(0, Math.min(100, p.pop)) / 100) * (plotH * 0.85);
+    var barY = padT + plotH - popH;
+    barsHtml += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + barY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + popH.toFixed(1) + '" rx="4" fill="var(--blue)" opacity="0.28" />';
+    if (p.pop > 0){
+      barsHtml += '<text x="' + cx.toFixed(1) + '" y="' + Math.max(padT + 10, barY - 3).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="var(--blue)">' + p.pop + '%</text>';
+    }
+
+    // 氣溫折線座標
+    var ty = padT + plotH - ((p.temp - minT) / (maxT - minT)) * plotH;
+    lineCoords.push(cx.toFixed(1) + ',' + ty.toFixed(1));
+
+    // X 軸時間標籤
+    labelsHtml += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" font-weight="' + (idx === 0 ? '900' : '700') + '" fill="' + (idx === 0 ? 'var(--teal-deep)' : 'var(--muted)') + '">' + escapeHtml(p.hourLabel) + '</text>';
+  });
+
+  var dotsHtml = '';
+  pts.forEach(function(p, idx){
+    var xy = lineCoords[idx].split(',');
+    var cx = +xy[0], cy = +xy[1];
+    dotsHtml += '<circle cx="' + cx + '" cy="' + cy + '" r="4.5" fill="var(--card)" stroke="var(--coral)" stroke-width="2.5" />';
+    dotsHtml += '<text x="' + cx + '" y="' + (cy - 9).toFixed(1) + '" text-anchor="middle" font-size="11.5" font-weight="900" fill="var(--coral)">' + Math.round(p.temp) + '°</text>';
+  });
+
+  wrap.innerHTML =
+    '<svg class="trend-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img">' +
+      gridHtml +
+      barsHtml +
+      '<polyline fill="none" stroke="var(--coral)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="' + lineCoords.join(' ') + '" />' +
+      dotsHtml +
+      labelsHtml +
+    '</svg>';
+}
+
+/* 繪製「每小時空氣品質 (AQI) 趨勢長條圖」SVG */
+function renderHourlyAqiChart(){
+  var wrap = $('aqTrendChart');
+  if (!wrap) return;
+  var pts = state.hourlyAq;
+  if (!Array.isArray(pts) || !pts.length){
+    wrap.innerHTML = '<div class="chart-loading">正在載入每小時空氣品質趨勢…</div>';
+    return;
+  }
+
+  var W = 560, H = 195;
+  var padL = 32, padR = 20, padT = 28, padB = 34;
+  var plotW = W - padL - padR;
+  var plotH = H - padT - padB;
+
+  var maxVal = Math.max(120, Math.max.apply(null, pts.map(function(p){ return p.aqi; })) + 20);
+  var stepX = plotW / pts.length;
+  var barW = Math.min(30, stepX * 0.54);
+
+  var gridHtml = '';
+  [50, 100].forEach(function(refVal){
+    if (refVal <= maxVal){
+      var ry = padT + plotH - (refVal / maxVal) * plotH;
+      gridHtml += '<line x1="' + padL + '" y1="' + ry.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + ry.toFixed(1) + '" stroke="var(--line)" stroke-dasharray="3,3" />';
+      gridHtml += '<text x="' + (padL - 4) + '" y="' + (ry + 3).toFixed(1) + '" text-anchor="end" font-size="9.5" font-weight="700" fill="var(--muted)">' + refVal + '</text>';
+    }
+  });
+
+  var barsHtml = '';
+  var labelsHtml = '';
+  pts.forEach(function(p, idx){
+    var cx = padL + stepX * (idx + 0.5);
+    var bh = Math.max(6, (p.aqi / maxVal) * plotH);
+    var by = padT + plotH - bh;
+    var color = p.aqi <= 50 ? '#2fbf5a' : (p.aqi <= 100 ? '#e9a13b' : (p.aqi <= 150 ? '#f0643c' : '#d32f2f'));
+
+    barsHtml += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="6" fill="' + color + '" opacity="0.88" />';
+    barsHtml += '<text x="' + cx.toFixed(1) + '" y="' + (by - 6).toFixed(1) + '" text-anchor="middle" font-size="11.5" font-weight="900" fill="var(--ink)">' + p.aqi + '</text>';
+    labelsHtml += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" font-weight="' + (idx === 0 ? '900' : '700') + '" fill="' + (idx === 0 ? 'var(--teal-deep)' : 'var(--muted)') + '">' + escapeHtml(p.hourLabel) + '</text>';
+  });
+
+  wrap.innerHTML =
+    '<svg class="trend-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img">' +
+      gridHtml +
+      barsHtml +
+      labelsHtml +
+    '</svg>';
+}
+
+function fetchHourlyTrends(city){
+  setText('wxTrendTag', city.name + ' · 未來 24 小時');
+  setText('aqTrendTag', city.name + ' · 未來 24 小時');
+
+  // 1. 取得逐時氣溫與降雨機率
+  var wxUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon +
+    '&hourly=temperature_2m,precipitation_probability&timezone=Asia%2FTaipei&forecast_days=2';
+  fetch(wxUrl).then(function(r){ return r.json(); }).then(function(d){
+    if (d && d.hourly && Array.isArray(d.hourly.time)){
+      var now = new Date();
+      var startIdx = 0;
+      for (var i = 0; i < d.hourly.time.length; i++){
+        if (new Date(d.hourly.time[i]).getTime() >= now.getTime() - 3600000){
+          startIdx = i;
+          break;
+        }
+      }
+      var list = [];
+      for (var k = 0; k < 24 && (startIdx + k) < d.hourly.time.length; k += 3){
+        var idx = startIdx + k;
+        var tStr = d.hourly.time[idx].split('T')[1].slice(0, 5);
+        list.push({
+          hourLabel: k === 0 ? '現在' : tStr,
+          temp: d.hourly.temperature_2m[idx],
+          pop: d.hourly.precipitation_probability[idx] || 0
+        });
+      }
+      state.hourlyWx = list;
+      renderHourlyWeatherChart();
+    }
+  }).catch(function(){});
+
+  // 2. 取得逐時 AQI 空氣品質趨勢
+  var aqUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + city.lat + '&longitude=' + city.lon +
+    '&hourly=us_aqi&timezone=Asia%2FTaipei&forecast_days=2';
+  fetch(aqUrl).then(function(r){ return r.json(); }).then(function(d){
+    if (d && d.hourly && Array.isArray(d.hourly.time)){
+      var now = new Date();
+      var startIdx = 0;
+      for (var i = 0; i < d.hourly.time.length; i++){
+        if (new Date(d.hourly.time[i]).getTime() >= now.getTime() - 3600000){
+          startIdx = i;
+          break;
+        }
+      }
+      var list = [];
+      for (var k = 0; k < 24 && (startIdx + k) < d.hourly.time.length; k += 3){
+        var idx = startIdx + k;
+        var tStr = d.hourly.time[idx].split('T')[1].slice(0, 5);
+        var val = d.hourly.us_aqi[idx];
+        if (k === 0 && state.airLive && typeof state.airLive.aqi === 'number'){
+          val = state.airLive.aqi;
+        }
+        list.push({
+          hourLabel: k === 0 ? '現在' : tStr,
+          aqi: Math.round(val || state.airAqi)
+        });
+      }
+      state.hourlyAq = list;
+      renderHourlyAqiChart();
+    }
+  }).catch(function(){});
+}
+
 function fetchOfficialApis(){
   var city = currentCity();
   var officialCity = toOfficialCityName(city.name);
+
+  fetchHourlyTrends(city);
 
   if (CWA_API_KEY.indexOf('在這裡貼上') >= 0){
     setText('wxBox', '請先在 script.js 最上方填入氣象署 API Key。');
@@ -822,6 +1043,10 @@ function fetchOfficialApis(){
         };
         if (!state.isAirPreview) state.airAqi = state.airLive.aqi;
         renderAirQuality();
+        if (state.hourlyAq && state.hourlyAq.length){
+          state.hourlyAq[0].aqi = state.airLive.aqi;
+          renderHourlyAqiChart();
+        }
         if (!state.isAirPreview) setText('aqApiTag', '環境空品 · 即時');
       }
     }).catch(function(){
@@ -857,6 +1082,10 @@ function fetchOfficialApis(){
         };
         if (!state.isAirPreview) state.airAqi = state.airLive.aqi;
         renderAirQuality();
+        if (state.hourlyAq && state.hourlyAq.length){
+          state.hourlyAq[0].aqi = state.airLive.aqi;
+          renderHourlyAqiChart();
+        }
       } else {
         fallbackAir();
       }
@@ -1388,18 +1617,13 @@ var MODES = [
   { key:'walk',    label:'步行',         defaultMins:70 }
 ];
 
-/* 判斷座標是否位於有捷運系統的都會區（北北基桃、台中、高雄） */
 function hasMetroNetwork(lat, lon){
-  // 北北基桃捷運圈
   if (lat >= 24.85 && lat <= 25.30 && lon >= 121.18 && lon <= 121.85) return true;
-  // 台中捷運圈
   if (lat >= 24.05 && lat <= 24.28 && lon >= 120.55 && lon <= 120.78) return true;
-  // 高雄捷運圈
   if (lat >= 22.50 && lat <= 22.82 && lon >= 120.22 && lon <= 120.42) return true;
   return false;
 }
 
-/* 根據距離與起訖點位置，自動推算所有可到達的大眾運輸方式 */
 function getAvailableTransitOptions(){
   if (!state.routeCalc){
     var cityId = state.locationId;
@@ -1423,7 +1647,6 @@ function getAvailableTransitOptions(){
   var options = [];
 
   if (dist <= 35){
-    // 短中程移動
     if (metroAvailable){
       options.push({
         id:'mrt',
@@ -1447,7 +1670,6 @@ function getAvailableTransitOptions(){
       });
     }
   } else {
-    // 長程 / 跨縣市移動
     options.push({
       id:'train',
       label:'🚆 台鐵（自強 / 區間快）',
@@ -1909,4 +2131,5 @@ setupAutocomplete('originInput', 'originAcList', 'origin');
 setupAutocomplete('destInput', 'destAcList', 'dest');
 initRouteMap();
 fetchOfficialApis();
-addMsg('早安！我是你的出門管家。今天去「'+state.scn.label+'」的清單已經準備好了，你可以在地圖搜尋框直接搜尋地點飛過去，並從大眾交通工具的多種方案中選擇最適合的路線！', 'bot');
+switchTab('today');
+addMsg('早安！我是你的出門管家。主畫面為今日總覽，你可以點擊上方導覽列或快速卡片切換到「天氣與空品趨勢」、「出門清單」、「出發規劃」或「行程與管家」！', 'bot');
