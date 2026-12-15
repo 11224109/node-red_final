@@ -3,6 +3,13 @@
 var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
 var MOENV_API_KEY = '1911cdd6-6252-49b9-a508-2de801230978';
 
+function getTodayDateStr(){
+  var d = new Date();
+  var y = d.getFullYear();
+  var m = (d.getMonth() + 1 < 10 ? '0' : '') + (d.getMonth() + 1);
+  var day = (d.getDate() < 10 ? '0' : '') + d.getDate();
+  return y + '-' + m + '-' + day;
+}
 function getNowMinutes(){
   var d = new Date();
   return d.getHours() * 60 + d.getMinutes();
@@ -247,7 +254,7 @@ var DEFAULT_SAVED_PLACES = [
   { id:'p-taichung',   name:'🚉 台中車站', label:'台中車站', lat:24.1368, lon:120.6850 }
 ];
 
-var STORAGE_KEY = 'goout-assistant.schedule.v3';
+var STORAGE_KEY = 'goout-assistant.schedule.v4';
 
 function seedSchedule(scn){
   return (scn.timeline || []).map(function(t, idx){
@@ -267,7 +274,9 @@ function seedAllSchedules(scnList){
 }
 function loadStored(){
   try {
-    var raw = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem('goout-assistant.schedule.v2');
+    var raw = window.localStorage.getItem(STORAGE_KEY) ||
+              window.localStorage.getItem('goout-assistant.schedule.v3') ||
+              window.localStorage.getItem('goout-assistant.schedule.v2');
     if (!raw) return null;
     var data = JSON.parse(raw);
     if (!data || typeof data !== 'object') return null;
@@ -300,6 +309,8 @@ function loadStored(){
       customScenarios: customScenarios,
       schedules: schedules,
       checklists: (data.checklists && typeof data.checklists === 'object') ? data.checklists : {},
+      calendarPlans: (data.calendarPlans && typeof data.calendarPlans === 'object') ? data.calendarPlans : {},
+      appliedCalDate: typeof data.appliedCalDate === 'string' ? data.appliedCalDate : '',
       scenarioId: data.scenarioId,
       locationId: data.locationId,
       savedPlaces: Array.isArray(data.savedPlaces) ? data.savedPlaces : null
@@ -310,6 +321,7 @@ function loadStored(){
 }
 
 var stored = loadStored();
+var nowObj = new Date();
 var state = {
   activeTab: 'today',
   customScenarios: stored ? stored.customScenarios : [],
@@ -317,6 +329,12 @@ var state = {
   items: [],
   checklists: stored ? stored.checklists : {},
   schedules: stored ? stored.schedules : seedAllSchedules(DEFAULT_SCENARIOS),
+  calendarPlans: stored ? stored.calendarPlans : {},
+  appliedCalDate: stored ? stored.appliedCalDate : '',
+  calYear: nowObj.getFullYear(),
+  calMonth: nowObj.getMonth(),
+  calSelectedDate: getTodayDateStr(),
+  calDraftEvents: [],
   savedPlaces: (stored && stored.savedPlaces) ? stored.savedPlaces : DEFAULT_SAVED_PLACES.slice(),
   editingId: null,
   locationId: (stored && lookupCity(stored.locationId)) ? stored.locationId : 'taipei',
@@ -339,11 +357,14 @@ var state = {
 function allScenarios(){
   return DEFAULT_SCENARIOS.concat(state.customScenarios);
 }
+function findScenarioById(id){
+  var list = allScenarios();
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
 if (stored && stored.scenarioId){
-  var list0 = allScenarios();
-  for (var si = 0; si < list0.length; si++){
-    if (list0[si].id === stored.scenarioId) state.scn = list0[si];
-  }
+  var found0 = findScenarioById(stored.scenarioId);
+  if (found0) state.scn = found0;
 }
 
 function saveStored(){
@@ -353,6 +374,8 @@ function saveStored(){
       customScenarios: state.customScenarios,
       schedules: state.schedules,
       checklists: state.checklists,
+      calendarPlans: state.calendarPlans,
+      appliedCalDate: state.appliedCalDate,
       scenarioId: state.scn.id,
       locationId: state.locationId,
       savedPlaces: state.savedPlaces
@@ -401,7 +424,7 @@ function toast(msg){
 
 /* ---------- 分頁式畫面切換（主畫面為今日總覽） ---------- */
 function switchTab(tabName){
-  var validTabs = ['today','air','scenarios','checklist','planner','assistant'];
+  var validTabs = ['today','calendar','air','scenarios','checklist','planner','assistant'];
   if (validTabs.indexOf(tabName) < 0) tabName = 'today';
   state.activeTab = tabName;
 
@@ -426,6 +449,10 @@ function switchTab(tabName){
   if (tabName === 'planner' && routeMap){
     setTimeout(function(){ routeMap.invalidateSize(); }, 80);
   }
+  if (tabName === 'calendar'){
+    renderCalendarGrid();
+    loadCalendarDateForm(state.calSelectedDate);
+  }
 }
 
 document.addEventListener('click', function(e){
@@ -434,6 +461,247 @@ document.addEventListener('click', function(e){
     switchTab(trigger.getAttribute('data-tab'));
   }
 });
+
+/* ---------- 行事曆提前預約功能（到當天自動套用） ---------- */
+function applyCalendarPlanForDate(dateStr, isAutoOnLoad){
+  var plan = state.calendarPlans[dateStr];
+  if (!plan) return false;
+  var scn = findScenarioById(plan.scenarioId) || DEFAULT_SCENARIOS[0];
+  selectScenario(scn, false);
+
+  if (plan.dest && plan.dest.trim()){
+    setText('statDest', plan.dest.trim());
+    if ($('destInput')) $('destInput').value = plan.dest.trim();
+  }
+  if (plan.arrive && /^\d{1,2}:\d{2}$/.test(plan.arrive)){
+    setText('statArrive', plan.arrive);
+    if ($('arriveInput')) $('arriveInput').value = plan.arrive;
+  }
+
+  if (Array.isArray(plan.events) && plan.events.length > 0){
+    var sched = currentSchedule();
+    plan.events.forEach(function(ev){
+      var exists = sched.some(function(s){ return s.time === ev.time && s.title === ev.title; });
+      if (!exists){
+        sched.push({
+          id: 'cal-' + dateStr + '-' + Date.now() + '-' + Math.floor(Math.random()*1000),
+          time: ev.time,
+          endTime: '',
+          title: ev.title,
+          note: '行事曆提前預約'
+        });
+      }
+    });
+    sortSchedule(sched);
+    renderTimeline();
+  }
+
+  updateCalc();
+  if (isAutoOnLoad){
+    state.appliedCalDate = dateStr;
+  }
+  saveStored();
+  return true;
+}
+
+function renderCalendarScenarioOptions(){
+  var sel = $('calScenarioSelect');
+  if (!sel) return;
+  var currentVal = sel.value;
+  sel.innerHTML = allScenarios().map(function(s){
+    return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.label) + '</option>';
+  }).join('');
+  if (currentVal && findScenarioById(currentVal)){
+    sel.value = currentVal;
+  }
+}
+
+function renderCalendarGrid(){
+  var grid = $('calDaysGrid');
+  if (!grid) return;
+  var y = state.calYear;
+  var m = state.calMonth;
+  setText('calMonthTitle', y + ' 年 ' + (m + 1) + ' 月');
+
+  var firstDay = new Date(y, m, 1).getDay();
+  var daysInMonth = new Date(y, m + 1, 0).getDate();
+  var todayStr = getTodayDateStr();
+
+  var cells = [];
+  for (var b = 0; b < firstDay; b++){
+    cells.push('<div class="cal-day empty"></div>');
+  }
+  for (var d = 1; d <= daysInMonth; d++){
+    var mStr = (m + 1 < 10 ? '0' : '') + (m + 1);
+    var dStr = (d < 10 ? '0' : '') + d;
+    var fullDate = y + '-' + mStr + '-' + dStr;
+    var plan = state.calendarPlans[fullDate];
+    var scnObj = plan ? findScenarioById(plan.scenarioId) : null;
+
+    var cls = 'cal-day';
+    if (fullDate === todayStr) cls += ' is-today';
+    if (plan) cls += ' has-plan';
+    if (fullDate === state.calSelectedDate) cls += ' selected';
+
+    cells.push(
+      '<button type="button" class="' + cls + '" data-cal-date="' + fullDate + '">' +
+        '<span class="day-num">' + d + '</span>' +
+        (scnObj ? '<span class="cal-plan-tag">' + escapeHtml(scnObj.label) + '</span>' : '') +
+      '</button>'
+    );
+  }
+  grid.innerHTML = cells.join('');
+
+  var dayBtns = grid.querySelectorAll('[data-cal-date]');
+  for (var i = 0; i < dayBtns.length; i++){
+    dayBtns[i].addEventListener('click', function(){
+      state.calSelectedDate = this.getAttribute('data-cal-date');
+      renderCalendarGrid();
+      loadCalendarDateForm(state.calSelectedDate);
+    });
+  }
+}
+
+function renderCalDraftEvents(){
+  var listEl = $('calEventList');
+  if (!listEl) return;
+  if (!state.calDraftEvents.length){
+    listEl.innerHTML = '<li style="justify-content:center;color:var(--muted);font-size:12.5px;">尚未新增額外行程（可下方輸入時間與名稱加入）</li>';
+    return;
+  }
+  state.calDraftEvents.sort(function(a, b){ return parseTime(a.time) - parseTime(b.time); });
+  listEl.innerHTML = state.calDraftEvents.map(function(ev, idx){
+    return '<li>' +
+      '<span><b>' + escapeHtml(ev.time) + '</b>' + escapeHtml(ev.title) + '</span>' +
+      '<button type="button" data-del-cal-ev="' + idx + '">刪除</button>' +
+    '</li>';
+  }).join('');
+
+  var delBtns = listEl.querySelectorAll('[data-del-cal-ev]');
+  for (var i = 0; i < delBtns.length; i++){
+    delBtns[i].addEventListener('click', function(){
+      state.calDraftEvents.splice(+this.getAttribute('data-del-cal-ev'), 1);
+      renderCalDraftEvents();
+    });
+  }
+}
+
+function loadCalendarDateForm(dateStr){
+  renderCalendarScenarioOptions();
+  var todayStr = getTodayDateStr();
+  setText('calSelectedDateTitle', dateStr + ' 預約設定');
+  setText('calDateBadge', dateStr === todayStr ? '今天' : (dateStr > todayStr ? '未來預約' : '過去日期'));
+
+  var plan = state.calendarPlans[dateStr];
+  if (plan){
+    $('calScenarioSelect').value = findScenarioById(plan.scenarioId) ? plan.scenarioId : state.scn.id;
+    $('calArriveInput').value = plan.arrive || '';
+    $('calDestInput').value = plan.dest || '';
+    state.calDraftEvents = Array.isArray(plan.events) ? plan.events.map(function(e){ return { time:e.time, title:e.title }; }) : [];
+    if ($('calDeletePlanBtn')) $('calDeletePlanBtn').hidden = false;
+  } else {
+    $('calScenarioSelect').value = state.scn.id;
+    $('calArriveInput').value = '';
+    $('calDestInput').value = '';
+    state.calDraftEvents = [];
+    if ($('calDeletePlanBtn')) $('calDeletePlanBtn').hidden = true;
+  }
+  renderCalDraftEvents();
+}
+
+if ($('calPrevMonthBtn')){
+  $('calPrevMonthBtn').addEventListener('click', function(){
+    state.calMonth--;
+    if (state.calMonth < 0){ state.calMonth = 11; state.calYear--; }
+    renderCalendarGrid();
+  });
+}
+if ($('calNextMonthBtn')){
+  $('calNextMonthBtn').addEventListener('click', function(){
+    state.calMonth++;
+    if (state.calMonth > 11){ state.calMonth = 0; state.calYear++; }
+    renderCalendarGrid();
+  });
+}
+if ($('calJumpTodayBtn')){
+  $('calJumpTodayBtn').addEventListener('click', function(){
+    var d = new Date();
+    state.calYear = d.getFullYear();
+    state.calMonth = d.getMonth();
+    state.calSelectedDate = getTodayDateStr();
+    renderCalendarGrid();
+    loadCalendarDateForm(state.calSelectedDate);
+  });
+}
+if ($('calAddEvBtn')){
+  $('calAddEvBtn').addEventListener('click', function(){
+    var t = $('calNewEvTime').value;
+    var title = $('calNewEvTitle').value.trim();
+    if (!t || !title){
+      toast('請先選擇行程時間並輸入行程名稱。');
+      return;
+    }
+    state.calDraftEvents.push({ time:t, title:title });
+    $('calNewEvTime').value = '';
+    $('calNewEvTitle').value = '';
+    renderCalDraftEvents();
+  });
+}
+if ($('calPlanForm')){
+  $('calPlanForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var dateStr = state.calSelectedDate;
+    var scnId = $('calScenarioSelect').value;
+    var arrive = $('calArriveInput').value;
+    var dest = $('calDestInput').value.trim();
+
+    state.calendarPlans[dateStr] = {
+      scenarioId: scnId,
+      arrive: arrive,
+      dest: dest,
+      events: state.calDraftEvents.slice()
+    };
+
+    if (dateStr === getTodayDateStr()){
+      applyCalendarPlanForDate(dateStr, false);
+    } else {
+      saveStored();
+    }
+
+    renderCalendarGrid();
+    loadCalendarDateForm(dateStr);
+    var scnObj = findScenarioById(scnId);
+    toast('已預約 ' + dateStr + ' 為「' + (scnObj ? scnObj.label : '指定') + '」情境，當天打開網頁會自動套用！');
+  });
+}
+if ($('calApplyNowBtn')){
+  $('calApplyNowBtn').addEventListener('click', function(){
+    var scnId = $('calScenarioSelect').value;
+    var arrive = $('calArriveInput').value;
+    var dest = $('calDestInput').value.trim();
+    var tempKey = state.calSelectedDate;
+    state.calendarPlans[tempKey] = {
+      scenarioId: scnId,
+      arrive: arrive,
+      dest: dest,
+      events: state.calDraftEvents.slice()
+    };
+    applyCalendarPlanForDate(tempKey, false);
+    renderCalendarGrid();
+    switchTab('today');
+    toast('已立即將 ' + tempKey + ' 的預約設定套用至今日畫面！');
+  });
+}
+if ($('calDeletePlanBtn')){
+  $('calDeletePlanBtn').addEventListener('click', function(){
+    var dateStr = state.calSelectedDate;
+    delete state.calendarPlans[dateStr];
+    saveStored();
+    renderCalendarGrid();
+    loadCalendarDateForm(dateStr);
+    toast('已清除 ' + dateStr + ' 的行事曆預約。');
+  });
+}
 
 /* ---------- 像 Google Maps 一樣的地圖搜尋直接跳轉 (flyTo) ---------- */
 var routeMap = null;
@@ -1105,7 +1373,7 @@ function fetchOfficialApis(){
     });
 }
 
-/* ---------- 情境中心（支援新增與刪除自訂情境） ---------- */
+/* ---------- 情境中心（僅需：情境名稱、圖示、必帶物品） ---------- */
 function renderScenarios(){
   var list = allScenarios();
   setHtml('scenarioGrid', list.map(function(s){
@@ -1114,7 +1382,7 @@ function renderScenarios(){
       '<button type="button" class="scn" data-id="'+escapeHtml(s.id)+'" aria-pressed="'+(s.id===state.scn.id)+'">' +
         '<span class="ic" aria-hidden="true">'+(ICONS[s.icon] || ICONS.briefcase)+'</span>' +
         '<b>'+escapeHtml(s.label)+(isCustom ? '<span class="custom-badge">自訂</span>' : '')+'</b>' +
-        '<span>'+escapeHtml(s.desc || (s.dest + ' · ' + s.arrive + ' 抵達'))+'</span>' +
+        '<span>'+escapeHtml(s.desc)+'</span>' +
       '</button>' +
       (isCustom ? '<button type="button" class="del-scn-btn" data-del-scn="'+escapeHtml(s.id)+'" title="刪除此自訂情境" aria-label="刪除 '+escapeHtml(s.label)+'">✕</button>' : '') +
     '</div>';
@@ -1124,8 +1392,8 @@ function renderScenarios(){
   for (var i=0;i<btns.length;i++){
     btns[i].addEventListener('click', function(){
       var id = this.getAttribute('data-id');
-      var all = allScenarios();
-      for (var j=0;j<all.length;j++) if (all[j].id===id) selectScenario(all[j], true);
+      var found = findScenarioById(id);
+      if (found) selectScenario(found, true);
     });
   }
 
@@ -1170,58 +1438,45 @@ if ($('newScenarioForm')){
     e.preventDefault();
     var label = $('nsfLabel').value.trim();
     var icon = $('nsfIcon').value || 'briefcase';
-    var desc = $('nsfDesc').value.trim();
-    var dest = $('nsfDest').value.trim();
-    var arrive = $('nsfArrive').value || '10:00';
-    var modeKey = $('nsfMode').value || 'transit';
     var rawItems = $('nsfItems').value.trim();
 
-    if (!label || !dest){
-      toast('請填寫「情境名稱」與「預設目的地」。');
+    if (!label || !rawItems){
+      toast('請填寫「情境名稱」與「必帶物品」。');
       return;
     }
 
-    var modeLabelMap = {
-      transit:'大眾交通工具', moto:'騎機車', car:'開車', bike:'騎 YouBike', walk:'步行'
-    };
-    var defaultTravelMap = {
-      transit:38, moto:18, car:25, bike:35, walk:45
-    };
-
-    var itemNames = rawItems
-      ? rawItems.split(/[、,，\n]+/).map(function(x){ return x.trim(); }).filter(Boolean)
-      : ['手機','錢包','鑰匙','水壺','折疊傘'];
+    var itemNames = rawItems.split(/[、,，\n]+/).map(function(x){ return x.trim(); }).filter(Boolean);
+    if (!itemNames.length){
+      toast('請至少輸入一項必帶物品。');
+      return;
+    }
 
     var parsedItems = itemNames.map(function(name){
       return [name, label + '必備物品', '情境'];
     });
-
-    var arriveMins = parseTime(arrive);
-    var travelMins = defaultTravelMap[modeKey] || 30;
-    var departStr = fmtPad(arriveMins - travelMins - 10);
 
     var newScn = {
       id: 'custom-' + Date.now(),
       isCustom: true,
       label: label,
       icon: icon,
-      desc: desc || (dest + ' · 必帶 ' + itemNames.slice(0, 3).join('、')),
-      dest: dest,
-      arrive: arrive,
-      travel: travelMins,
-      modeKey: modeKey,
+      desc: itemNames.slice(0, 4).join('、') + (itemNames.length > 4 ? ' 等' : ''),
+      dest: label + '地點',
+      arrive: '10:00',
+      travel: 30,
+      modeKey: 'transit',
       transitSubId: 'mrt',
-      mode: modeLabelMap[modeKey] || '大眾交通工具',
-      summary: '前往<b>' + escapeHtml(dest) + '</b>，清單已依「' + escapeHtml(label) + '」準備好，建議 <b>' + departStr + ' 前出門</b>。',
+      mode: '大眾交通工具',
+      summary: '今天要去<b>' + escapeHtml(label) + '</b>，必帶物品都幫你列好在清單裡了。',
       items: parsedItems,
       outfit: [
         ['shirt','舒適好活動的服裝','依「' + label + '」活動需求搭配，隨身帶件薄外套。'],
         ['umbrella','折疊傘隨身放包包','備著，臨時下雨不慌。'],
-        ['bell','出門前再檢查一次清單','確認鑰匙與手機都帶齊再關門。']
+        ['bell','出門前再檢查一次清單','確認物品都帶齊再關門。']
       ],
       timeline: [
-        [departStr, arrive, '出發前往' + dest, (modeLabelMap[modeKey] || '交通') + '，約 ' + travelMins + ' 分鐘'],
-        [arrive, fmtPad(arriveMins + 90), label + '行程', '抵達' + dest]
+        ['09:20','09:50','出發前往' + label,'預留充裕交通時間'],
+        ['10:00','12:00',label,'進行預定活動']
       ]
     };
 
@@ -1266,27 +1521,31 @@ function selectScenario(scn, announce){
   if (announce) toast('已切換到「'+scn.label+'」情境。');
 }
 
-/* ---------- 出門清單（支援勾選、新增與逐項刪除） ---------- */
+/* ---------- 出門清單（刪除按鈕放在物品最右邊，像今日行程一樣） ---------- */
 function renderChecklist(){
   var el = $('checklistEl');
   if (!el) return;
   if (state.items.length === 0){
-    el.innerHTML = '<li style="display:block;text-align:center;color:var(--muted);padding:18px;border:1.5px dashed var(--line);border-radius:16px;">目前清單是空的，在下方輸入框加入今天要帶的東西吧！</li>';
+    el.innerHTML = '<li style="text-align:center;color:var(--muted);padding:18px;border:1.5px dashed var(--line);border-radius:16px;">目前清單是空的，在下方輸入框加入今天要帶的東西吧！</li>';
   } else {
     el.innerHTML = state.items.map(function(it, idx){
       var cls = it.src==='自加' ? 'me' : '';
       return '<li>' +
-        '<button type="button" class="item'+(it.done?' done':'')+'" data-idx="'+idx+'" aria-pressed="'+it.done+'">' +
-          '<span class="box" aria-hidden="true">'+ICONS.check+'</span>' +
-          '<span><span class="name">'+escapeHtml(it.name)+'</span><span class="why">'+escapeHtml(it.why)+'</span></span>' +
-          '<span class="src '+cls+'">'+escapeHtml(it.src)+'</span>' +
-        '</button>' +
-        '<button type="button" class="del-item-btn" data-del-item="'+idx+'" aria-label="刪除 '+escapeHtml(it.name)+'">刪除</button>' +
+        '<div class="item-card'+(it.done?' done':'')+'">' +
+          '<button type="button" class="item-toggle" data-idx="'+idx+'" aria-pressed="'+it.done+'">' +
+            '<span class="box" aria-hidden="true">'+ICONS.check+'</span>' +
+            '<span><span class="name">'+escapeHtml(it.name)+'</span><span class="why">'+escapeHtml(it.why)+'</span></span>' +
+          '</button>' +
+          '<div class="item-right-actions">' +
+            '<span class="src '+cls+'">'+escapeHtml(it.src)+'</span>' +
+            '<button type="button" class="item-del-btn" data-del-item="'+idx+'" aria-label="刪除 '+escapeHtml(it.name)+'">刪除</button>' +
+          '</div>' +
+        '</div>' +
       '</li>';
     }).join('');
   }
 
-  var btns = el.querySelectorAll('.item');
+  var btns = el.querySelectorAll('.item-toggle');
   for (var i=0;i<btns.length;i++){
     btns[i].addEventListener('click', function(){
       var idx = +this.getAttribute('data-idx');
@@ -1322,7 +1581,7 @@ function renderChecklist(){
     ? '可在下方自行加入要攜帶的隨身物品。'
     : (left === 0
       ? '「'+state.scn.label+'」情境的東西都確認完畢，安心出門。'
-      : '已確認 ' + done + ' 項，逐項點選打勾，不需要的項目可按右側「刪除」。'));
+      : '已確認 ' + done + ' 項，逐項點選打勾，不需要的項目可按最右側「刪除」。'));
   var rb = $('readyBtn');
   if (rb){
     rb.textContent = left === 0 ? '全部帶齊，出發！' : '出門前最後確認（還差 ' + left + ' 項）';
@@ -2279,13 +2538,28 @@ setInterval(function(){
   }
 }, 1000);
 
-/* ---------- init ---------- */
-selectScenario(state.scn, false);
+/* ---------- init（自動檢查今日是否有行事曆預約） ---------- */
+var todayStrInit = getTodayDateStr();
+var autoAppliedToday = false;
+if (state.calendarPlans[todayStrInit] && state.appliedCalDate !== todayStrInit){
+  autoAppliedToday = applyCalendarPlanForDate(todayStrInit, true);
+} else {
+  selectScenario(state.scn, false);
+}
+
 renderSavedPlaces();
+renderCalendarGrid();
+loadCalendarDateForm(state.calSelectedDate);
 setupAutocomplete('mapQuickSearchInput', 'mapQuickAcList', 'map');
 setupAutocomplete('originInput', 'originAcList', 'origin');
 setupAutocomplete('destInput', 'destAcList', 'dest');
 initRouteMap();
 fetchOfficialApis();
 switchTab('today');
-addMsg('早安！我是你的出門管家。主畫面為今日總覽，你可以點擊上方導覽列或快速卡片切換到「天氣與空品」、「情境中心」、「出門清單」、「出發規劃」或「行程與管家」！', 'bot');
+
+if (autoAppliedToday){
+  toast('已自動套用今日（' + todayStrInit + '）的行事曆預約設定！');
+  addMsg('早安！我已自動幫你套用今天（' + todayStrInit + '）在行事曆預約的「' + state.scn.label + '」情境與行程，你可以直接微調或確認清單！', 'bot');
+} else {
+  addMsg('早安！我是你的出門管家。你可以點選「行事曆預約」提前排好未來日期的情境與行程，到了當天會自動套用！', 'bot');
+}
