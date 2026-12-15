@@ -157,7 +157,7 @@
         </div>
 
         <div class="card panel" id="planner" style="scroll-margin-top:84px">
-          <div class="card-head"><h2>出發時間規劃</h2><span class="tag" id="routeTag">點地圖或輸入地點</span></div>
+          <div class="card-head"><h2>出發時間規劃</h2><span class="tag" id="routeTag">點地圖或選常用地點</span></div>
 
           <!-- 互動地圖選點區 -->
           <div class="map-box">
@@ -171,20 +171,31 @@
             <div id="routeMap" class="route-map" aria-label="出發與目的地互動地圖"></div>
           </div>
 
-          <div class="field" style="margin-top:14px">
-            <label for="originInput">出發地（綠色標記）</label>
-            <div class="route-input-row">
-              <input type="text" id="originInput" placeholder="點地圖或輸入地址，例如：台北車站" maxlength="50">
-              <button type="button" class="btn ghost route-gps-btn" id="originGpsBtn" title="使用目前 GPS 位置">目前位置</button>
+          <!-- 常用地點快捷膠囊 -->
+          <div class="saved-places-bar">
+            <div class="saved-places-head">
+              <span>常用地點一鍵套用</span>
+              <button type="button" class="save-place-btn" id="saveCurrentPlaceBtn">＋ 儲存目前地點</button>
             </div>
+            <div class="saved-places-chips" id="savedPlacesChips"></div>
           </div>
 
-          <div class="field">
+          <div class="field autocomplete-wrap" style="margin-top:12px">
+            <label for="originInput">出發地（綠色標記）</label>
+            <div class="route-input-row">
+              <input type="text" id="originInput" placeholder="點地圖、選常用地點或輸入地址" autocomplete="off" maxlength="50">
+              <button type="button" class="btn ghost route-gps-btn" id="originGpsBtn" title="使用目前 GPS 位置">目前位置</button>
+            </div>
+            <ul class="ac-list" id="originAcList" hidden></ul>
+          </div>
+
+          <div class="field autocomplete-wrap">
             <label for="destInput">目的地（橘紅標記）</label>
             <div class="route-input-row">
-              <input type="text" id="destInput" placeholder="點地圖或輸入目的地，例如：台北101" maxlength="50">
+              <input type="text" id="destInput" placeholder="點地圖、選常用地點或輸入目的地" autocomplete="off" maxlength="50">
               <button type="button" class="btn route-calc-btn" id="calcRouteBtn">搜尋路線</button>
             </div>
+            <ul class="ac-list" id="destAcList" hidden></ul>
             <p class="route-status" id="routeStatus" aria-live="polite"></p>
           </div>
 
@@ -233,7 +244,7 @@
     <div class="sec-head">
       <div>
         <h2>今日行程與智慧管家</h2>
-        <p>今日行程可以自己新增、修改和刪除，修改會自動存在這台裝置的瀏覽器，重新整理後還在。也可以直接叫管家幫你排，例如「幫我新增 15:00 專題討論」。</p>
+        <p>今日行程支援甘特時段色塊、空檔自動計算與即時時間紅線，修改會自動存在這台裝置的瀏覽器。也可以直接叫管家幫你排，例如「幫我新增 15:00 專題討論」。</p>
       </div>
     </div>
     <div class="duo">
@@ -245,15 +256,19 @@
             <button type="button" class="add-schedule-btn" id="addScheduleBtn">＋ 新增行程</button>
           </div>
         </div>
-        <p class="storage-note">每個情境各有一份行程，你新增、修改的內容會存在此瀏覽器（換裝置或瀏覽器不會同步）。</p>
+        <p class="storage-note">每個情境各有一份行程，時間軸會自動標出「現在時間紅線」與行程間空檔。</p>
         <ul class="timeline" id="timelineEl"></ul>
         <div class="schedule-empty" id="scheduleEmpty" hidden>這個情境目前沒有行程。<br>按「＋ 新增行程」排下第一筆吧。</div>
         <form class="schedule-form" id="scheduleForm">
           <h3 id="scheduleFormTitle">新增行程</h3>
-          <div class="sf-grid">
+          <div class="sf-grid-3">
             <div class="sf-field">
-              <label for="sfTime">時間</label>
+              <label for="sfTime">開始時間</label>
               <input type="time" id="sfTime" required>
+            </div>
+            <div class="sf-field">
+              <label for="sfEndTime">結束時間（選填）</label>
+              <input type="time" id="sfEndTime">
             </div>
             <div class="sf-field">
               <label for="sfTitle">行程名稱</label>
@@ -294,19 +309,19 @@
       <div class="step"><div class="no">一</div><b>選情境</b><p>上學、上班、運動、約會、旅行……從 8 種常用情境中選擇，一鍵套用。</p></div>
       <div class="step"><div class="no">二</div><b>智慧生成</b><p>結合情境模板、行程與空氣品質，自動列出要帶的東西和穿搭建議。</p></div>
       <div class="step"><div class="no">三</div><b>勾選確認</b><p>出門前逐項檢查，進度一目了然，沒帶的東西會被特別提醒。</p></div>
-      <div class="step"><div class="no">四</div><b>準時出發</b><p>在地圖點選或輸入地點，比較各交通方式並依緩衝時間算出最晚出門時刻。</p></div>
+      <div class="step"><div class="no">四</div><b>準時出發</b><p>在地圖點選或套用常用地點，比較各交通方式並依緩衝時間算出最晚出門時刻。</p></div>
     </div>
   </section>
 
   <footer>
     智慧出門隨身管家 · 專題原型<br>
-    行程與天氣地點儲存在這台裝置的瀏覽器中；天氣由中央氣象署提供，空氣品質由環境部提供。
+    行程、常用地點與天氣位置儲存在這台裝置的瀏覽器中；天氣由中央氣象署提供，空氣品質由環境部提供。
   </footer>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="script.js?v=7"></script>
+<script src="script.js?v=8"></script>
 </body>
 </html>

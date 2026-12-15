@@ -1,6 +1,8 @@
 /* 智慧出門隨身管家 — script.js
-   整合即時時間、氣象署/環境部 API、出門清單初始全不勾選、
-   Leaflet 互動地圖點選起訖點、多運具時分比較卡片與倒推時間軸。 */
+   整合：
+   1. 互動地圖選點 + 常用地點快捷膠囊 + 輸入即時下拉補全（Autocomplete）
+   2. 今日行程甘特時段色塊 + 行程空檔自動計算 + 即時時間紅線（Now Line）
+   3. 即時時間、氣象署/環境部 API、多運具時分比較與倒推比例尺 */
 
 var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
 var MOENV_API_KEY = '1911cdd6-6252-49b9-a508-2de801230978';
@@ -49,6 +51,7 @@ var ICONS = {
   check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 };
 
+/* 情境資料（timeline 支援 [開始時間, 結束時間, 標題, 備註]） */
 var SCENARIOS = [
   { id:'school', label:'上學', icon:'book', desc:'筆電、課本、學生證一次帶齊',
     dest:'學校教室', arrive:'09:00', travel:38, modeKey:'mrt', mode:'捷運 + 步行',
@@ -64,10 +67,10 @@ var SCENARIOS = [
       ['sun','出門前擦防曬','步行到捷運站約 8 分鐘，出門前先擦好。']
     ],
     timeline:[
-      ['08:12','出發','捷運 + 步行，約 38 分鐘',''],
-      ['09:00','第一堂課','專題討論，記得帶筆電',''],
-      ['12:10','午餐','與同學約在學餐',''],
-      ['17:30','回家','搭捷運回家','']
+      ['08:12','08:50','出發通勤','捷運 + 步行，約 38 分鐘'],
+      ['09:00','12:00','上午課程','專題討論，記得帶筆電'],
+      ['12:10','13:10','午餐時間','與同學約在學餐'],
+      ['17:30','18:10','放學回家','搭捷運回家']
     ]
   },
   { id:'work', label:'上班', icon:'briefcase', desc:'識別證、筆電、會議資料',
@@ -84,10 +87,10 @@ var SCENARIOS = [
       ['bell','提早 5 分鐘到會議室','先測試投影設備，避免簡報出狀況。']
     ],
     timeline:[
-      ['08:55','出發','開車約 25 分鐘，路況順暢',''],
-      ['09:30','抵達公司','先整理週會資料',''],
-      ['10:00','部門週會','報告專題進度',''],
-      ['18:00','下班','開車回家，注意路況','']
+      ['08:55','09:20','開車出發','開車約 25 分鐘，路況順暢'],
+      ['09:30','10:00','抵達公司','先整理週會資料'],
+      ['10:00','11:30','部門週會','報告專題進度'],
+      ['18:00','18:30','下班回家','開車回家，注意路況']
     ]
   },
   { id:'sport', label:'運動', icon:'dumbbell', desc:'水壺、毛巾、換洗衣物',
@@ -104,10 +107,10 @@ var SCENARIOS = [
       ['bell','運動前先熱身 10 分鐘','避免拉傷，結束後記得收操。']
     ],
     timeline:[
-      ['08:02','出發','騎機車約 18 分鐘',''],
-      ['08:30','開始運動','河濱公園，預計 1 小時',''],
-      ['09:45','補充水分','附近便利商店買電解質飲料',''],
-      ['10:30','回家','回家休息、補充水分','']
+      ['08:02','08:20','騎車出發','騎機車約 18 分鐘'],
+      ['08:30','09:30','開始運動','河濱公園慢跑與伸展'],
+      ['09:45','10:15','補充水分','附近便利商店買電解質飲料'],
+      ['10:30','10:50','騎車回家','回家休息、補充水分']
     ]
   },
   { id:'date', label:'約會', icon:'heart', desc:'穿搭、訂位、提早出門',
@@ -124,10 +127,10 @@ var SCENARIOS = [
       ['bell','提早 10 分鐘抵達','先到先等，印象加分。']
     ],
     timeline:[
-      ['11:12','出發','捷運 + 步行，約 38 分鐘',''],
-      ['12:00','午餐約會','信義區餐廳，已訂位',''],
-      ['14:30','看電影','室內行程，慢慢逛',''],
-      ['17:00','回家','搭捷運回家','']
+      ['11:12','11:50','搭捷運出發','捷運 + 步行，約 38 分鐘'],
+      ['12:00','13:45','午餐約會','信義區餐廳，已訂位'],
+      ['14:30','16:40','看電影','室內行程，慢慢逛'],
+      ['17:00','17:40','搭捷運回家','結束美好的一天']
     ]
   },
   { id:'travel', label:'旅行', icon:'suitcase', desc:'證件、行李、充電器全檢',
@@ -144,10 +147,10 @@ var SCENARIOS = [
       ['bell','出門前檢查瓦斯與插座','旅行兩天，安全檢查不能省。']
     ],
     timeline:[
-      ['09:25','出發','公車約 45 分鐘到台北車站',''],
-      ['10:20','抵達車站','先買早餐再進月台',''],
-      ['10:40','火車出發','自強號，座位 7 車 12 號',''],
-      ['13:05','抵達目的地','先到飯店放行李','']
+      ['09:25','10:10','搭公車出發','公車約 45 分鐘到台北車站'],
+      ['10:20','10:35','抵達車站','先買早餐再進月台'],
+      ['10:40','13:05','搭乘火車','自強號，座位 7 車 12 號'],
+      ['13:15','13:45','飯店放行李','辦理入住手續']
     ]
   },
   { id:'medical', label:'看醫生', icon:'cross', desc:'健保卡、藥單、病歷資料',
@@ -164,10 +167,10 @@ var SCENARIOS = [
       ['bell','提早 10 分鐘報到','熱門時段人多，早到早看。']
     ],
     timeline:[
-      ['08:32','出發','騎機車約 18 分鐘',''],
-      ['09:00','診所報到','記得帶健保卡',''],
-      ['09:40','領藥','藥局在診所隔壁',''],
-      ['10:15','回家休息','多喝水、按時吃藥','']
+      ['08:32','08:50','騎車出發','騎機車約 18 分鐘'],
+      ['09:00','09:40','診所報到看診','記得帶健保卡'],
+      ['09:40','09:55','隔壁藥局領藥','確認用藥時間'],
+      ['10:15','10:35','回家休息','多喝水、按時吃藥']
     ]
   },
   { id:'shopping', label:'購物採買', icon:'cart', desc:'購物清單、環保袋、會員卡',
@@ -184,10 +187,10 @@ var SCENARIOS = [
       ['bell','先買常溫、最後買冷凍','冷凍食品不會退冰。']
     ],
     timeline:[
-      ['09:25','出發','開車約 25 分鐘',''],
-      ['10:00','抵達賣場','避開中午人潮',''],
-      ['11:15','結帳回家','冷凍食品最後拿',''],
-      ['12:00','到家整理','先冰冷藏冷凍品','']
+      ['09:25','09:50','開車出發','開車約 25 分鐘'],
+      ['10:00','11:15','賣場採買','避開中午人潮'],
+      ['11:15','11:45','結帳開車回家','冷凍食品最後拿'],
+      ['12:00','12:20','到家整理','先冰冷藏冷凍品']
     ]
   },
   { id:'dinner', label:'朋友聚餐', icon:'coffee', desc:'訂位、禮物、回程交通',
@@ -204,10 +207,10 @@ var SCENARIOS = [
       ['bell','搭捷運不要開車','聚餐可能小酌，安全第一。']
     ],
     timeline:[
-      ['17:42','出發','捷運 + 步行，約 38 分鐘',''],
-      ['18:30','朋友聚餐','中山站餐酒館，已訂位',''],
-      ['21:00','散步續攤','附近散步續攤',''],
-      ['22:30','搭捷運回家','末班車前都來得及','']
+      ['17:42','18:20','搭捷運出發','捷運 + 步行，約 38 分鐘'],
+      ['18:30','20:45','朋友聚餐','中山站餐酒館，已訂位'],
+      ['21:00','22:15','散步續攤','附近散步續攤'],
+      ['22:30','23:10','搭捷運回家','末班車前都來得及']
     ]
   }
 ];
@@ -242,14 +245,26 @@ function lookupCity(id){
 }
 function currentCity(){ return lookupCity(state.locationId) || CITIES[1]; }
 
-var STORAGE_KEY = 'goout-assistant.schedule.v1';
+/* 預設常用地點 */
+var DEFAULT_SAVED_PLACES = [
+  { id:'p-taipei-sta', name:'🚉 台北車站', label:'台北車站', lat:25.0478, lon:121.5170 },
+  { id:'p-101',        name:'🏢 台北101',  label:'台北101',  lat:25.0339, lon:121.5645 },
+  { id:'p-ntu',        name:'🏫 臺灣大學', label:'臺灣大學', lat:25.0173, lon:121.5398 },
+  { id:'p-taichung',   name:'🚉 台中車站', label:'台中車站', lat:24.1368, lon:120.6850 }
+];
+
+var STORAGE_KEY = 'goout-assistant.schedule.v2';
 
 function seedSchedule(scn){
-  return scn.timeline
-    .filter(function(t){ return t[1] !== '現在'; })
-    .map(function(t, idx){
-      return { id:'seed-' + scn.id + '-' + idx, time:t[0], title:t[1], note:t[2] };
-    });
+  return scn.timeline.map(function(t, idx){
+    return {
+      id:'seed-' + scn.id + '-' + idx,
+      time:t[0],
+      endTime:t[1] || '',
+      title:t[2],
+      note:t[3] || ''
+    };
+  });
 }
 function seedAllSchedules(){
   var all = {};
@@ -271,13 +286,20 @@ function loadStored(){
         }).map(function(e, idx){
           return {
             id: typeof e.id === 'string' && e.id ? e.id : 'restored-' + s.id + '-' + idx,
-            time: e.time, title: e.title,
+            time: e.time,
+            endTime: (typeof e.endTime === 'string' && /^\d{1,2}:\d{2}$/.test(e.endTime)) ? e.endTime : '',
+            title: e.title,
             note: typeof e.note === 'string' ? e.note : ''
           };
         });
       }
     });
-    return { schedules:schedules, scenarioId:data.scenarioId, locationId:data.locationId };
+    return {
+      schedules: schedules,
+      scenarioId: data.scenarioId,
+      locationId: data.locationId,
+      savedPlaces: Array.isArray(data.savedPlaces) ? data.savedPlaces : null
+    };
   } catch (err) {
     return null;
   }
@@ -288,6 +310,7 @@ var state = {
   scn: SCENARIOS[0],
   items: [],
   schedules: stored ? stored.schedules : seedAllSchedules(),
+  savedPlaces: (stored && stored.savedPlaces) ? stored.savedPlaces : DEFAULT_SAVED_PLACES.slice(),
   editingId: null,
   locationId: (stored && lookupCity(stored.locationId)) ? stored.locationId : 'taipei',
   restoredLocation: !!(stored && lookupCity(stored.locationId)),
@@ -299,7 +322,7 @@ var state = {
   routeCalc: null,
   originCoords: null,
   destCoords: null,
-  mapClickTarget: 'origin' // 'origin' | 'dest'
+  mapClickTarget: 'origin'
 };
 if (stored && stored.scenarioId){
   for (var si = 0; si < SCENARIOS.length; si++){
@@ -312,7 +335,8 @@ function saveStored(){
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       schedules: state.schedules,
       scenarioId: state.scn.id,
-      locationId: state.locationId
+      locationId: state.locationId,
+      savedPlaces: state.savedPlaces
     }));
     return true;
   } catch (err) {
@@ -341,6 +365,11 @@ function fmt(mins){
   var h = Math.floor(mins/60), m = mins % 60;
   return h + ':' + (m < 10 ? '0' : '') + m;
 }
+function fmtPad(mins){
+  mins = ((mins % 1440) + 1440) % 1440;
+  var h = Math.floor(mins/60), m = mins % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+}
 function parseTime(s){ var p = s.split(':'); return (+p[0])*60 + (+p[1]); }
 
 var toastTimer;
@@ -349,6 +378,154 @@ function toast(msg){
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
+}
+
+/* ---------- 1. 常用地點快捷膠囊 + 輸入即時下拉補全 ---------- */
+function renderSavedPlaces(){
+  var wrap = $('savedPlacesChips');
+  if (!wrap) return;
+  wrap.innerHTML = state.savedPlaces.map(function(p, idx){
+    return '<span class="place-chip">' +
+      '<button type="button" data-apply-place="' + idx + '" style="border:none;background:none;padding:0;font-weight:700;">' +
+        escapeHtml(p.name) +
+      '</button>' +
+      '<button type="button" class="del-place" data-del-place="' + idx + '" title="移除此常用地點" aria-label="移除 ' + escapeHtml(p.name) + '">✕</button>' +
+    '</span>';
+  }).join('');
+
+  var applyBtns = wrap.querySelectorAll('[data-apply-place]');
+  for (var i = 0; i < applyBtns.length; i++){
+    applyBtns[i].addEventListener('click', function(){
+      var p = state.savedPlaces[+this.getAttribute('data-apply-place')];
+      if (!p) return;
+      if (state.mapClickTarget === 'origin'){
+        setOriginPoint(p.lat, p.lon, p.label);
+        state.mapClickTarget = 'dest';
+        updateMapPinModeUI();
+        toast('已將出發地設為「' + p.label + '」，再選一個目的地即可計算路線。');
+      } else {
+        setDestPoint(p.lat, p.lon, p.label);
+        toast('已將目的地設為「' + p.label + '」。');
+      }
+      if (routeMap) routeMap.setView([p.lat, p.lon], 14);
+      if (state.originCoords && state.destCoords){
+        computeRouteFromCoords(state.originCoords, state.destCoords);
+      }
+    });
+  }
+
+  var delBtns = wrap.querySelectorAll('[data-del-place]');
+  for (var j = 0; j < delBtns.length; j++){
+    delBtns[j].addEventListener('click', function(){
+      var idx = +this.getAttribute('data-del-place');
+      var removed = state.savedPlaces.splice(idx, 1)[0];
+      saveStored();
+      renderSavedPlaces();
+      if (removed) toast('已移除常用地點「' + removed.name + '」。');
+    });
+  }
+}
+
+if ($('saveCurrentPlaceBtn')){
+  $('saveCurrentPlaceBtn').addEventListener('click', function(){
+    var target = state.destCoords || state.originCoords;
+    var inputVal = ($('destInput').value.trim() || $('originInput').value.trim());
+    if (!target && !inputVal){
+      toast('請先在地圖點選或搜尋一個地點，再按儲存。');
+      return;
+    }
+    var doSave = function(pt){
+      var exists = state.savedPlaces.some(function(p){ return p.label === pt.label; });
+      if (exists){
+        toast('「' + pt.label + '」已經在常用地點清單裡了。');
+        return;
+      }
+      state.savedPlaces.push({
+        id: 'place-' + Date.now(),
+        name: '📍 ' + pt.label,
+        label: pt.label,
+        lat: pt.lat,
+        lon: pt.lon
+      });
+      saveStored();
+      renderSavedPlaces();
+      toast('已將「' + pt.label + '」加入常用地點！');
+    };
+
+    if (target){
+      doSave(target);
+    } else {
+      geocodePlace(inputVal).then(doSave).catch(function(){
+        toast('找不到該地點座標，請先按「搜尋路線」確認地點後再儲存。');
+      });
+    }
+  });
+}
+
+function setupAutocomplete(inputId, listId, isOrigin){
+  var input = $(inputId);
+  var listEl = $(listId);
+  if (!input || !listEl) return;
+  var debounceTimer = null;
+
+  input.addEventListener('input', function(){
+    var q = input.value.trim();
+    clearTimeout(debounceTimer);
+    if (q.length < 2){
+      listEl.hidden = true;
+      return;
+    }
+    debounceTimer = setTimeout(function(){
+      var cityHint = currentCity().name;
+      var queryText = /台灣|臺灣|市|縣/.test(q) ? q : (cityHint + ' ' + q);
+      var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(queryText);
+      fetch(url).then(function(r){ return r.json(); }).then(function(results){
+        if (!Array.isArray(results) || results.length === 0){
+          listEl.hidden = true;
+          return;
+        }
+        listEl.innerHTML = results.map(function(item, idx){
+          var title = item.name || item.display_name.split(',')[0];
+          var addr = item.display_name.split(',').slice(1, 4).join(' ');
+          return '<li><button type="button" data-ac-idx="' + idx + '">' +
+            '<b>' + escapeHtml(title) + '</b>' +
+            '<span>' + escapeHtml(addr) + '</span>' +
+          '</button></li>';
+        }).join('');
+        listEl.hidden = false;
+
+        var btns = listEl.querySelectorAll('button');
+        for (var i = 0; i < btns.length; i++){
+          btns[i].addEventListener('click', function(){
+            var chosen = results[+this.getAttribute('data-ac-idx')];
+            var shortLabel = chosen.name || chosen.display_name.split(',')[0];
+            var lat = +(+chosen.lat).toFixed(5);
+            var lon = +(+chosen.lon).toFixed(5);
+            listEl.hidden = true;
+            if (isOrigin){
+              setOriginPoint(lat, lon, shortLabel);
+              state.mapClickTarget = 'dest';
+              updateMapPinModeUI();
+            } else {
+              setDestPoint(lat, lon, shortLabel);
+            }
+            if (routeMap) routeMap.setView([lat, lon], 15);
+            if (state.originCoords && state.destCoords){
+              computeRouteFromCoords(state.originCoords, state.destCoords);
+            }
+          });
+        }
+      }).catch(function(){
+        listEl.hidden = true;
+      });
+    }, 420);
+  });
+
+  document.addEventListener('click', function(e){
+    if (!input.contains(e.target) && !listEl.contains(e.target)){
+      listEl.hidden = true;
+    }
+  });
 }
 
 /* ---------- 互動地圖（Leaflet + OpenStreetMap 點選起訖點） ---------- */
@@ -391,7 +568,6 @@ function initRouteMap(){
     var lon = +e.latlng.lng.toFixed(5);
     if (state.mapClickTarget === 'origin'){
       setOriginPoint(lat, lon, '地圖選點 (' + lat + ', ' + lon + ')');
-      // 自動切換下一點擊為終點，操作更順手
       state.mapClickTarget = 'dest';
       updateMapPinModeUI();
       reverseGeocodeLabel(lat, lon, function(name){
@@ -452,7 +628,7 @@ function clearMapMarkers(){
   if ($('originInput')) $('originInput').value = '';
   if ($('destInput')) $('destInput').value = state.scn.dest;
   setText('routeStatus', '');
-  setText('routeTag', '點地圖或輸入地點');
+  setText('routeTag', '點地圖或選常用地點');
   if ($('gmapLink')) $('gmapLink').hidden = true;
   if (routeMap){
     if (originMarker){ routeMap.removeLayer(originMarker); originMarker = null; }
@@ -683,28 +859,93 @@ function renderOutfit(){
   }).join(''));
 }
 
+/* ---------- 2. 今日行程甘特時段 + 空檔計算 + 即時時間紅線 ---------- */
 function renderTimeline(){
   var list = currentSchedule();
   sortSchedule(list);
   setText('scheduleScenarioTag', state.scn.label + '情境');
   if ($('scheduleEmpty')) $('scheduleEmpty').hidden = list.length > 0;
+
   var nowMins = getNowMinutes();
+  var nowStr = fmtPad(nowMins);
   var nextIdx = -1;
   for (var i = 0; i < list.length; i++){
     if (parseTime(list[i].time) >= nowMins){ nextIdx = i; break; }
   }
-  setHtml('timelineEl', list.map(function(e, idx){
+
+  var htmlParts = [];
+  var nowLineInserted = false;
+
+  list.forEach(function(e, idx){
+    var startM = parseTime(e.time);
+    var endM = e.endTime ? parseTime(e.endTime) : null;
+    if (endM !== null && endM <= startM) endM = null;
+
+    // 在對應時刻插入「即時時間紅線」
+    if (!nowLineInserted && nowMins <= startM){
+      nowLineInserted = true;
+      htmlParts.push(
+        '<li class="tl-now-line" aria-label="現在時間 ' + nowStr + '">' +
+          '<span class="now-clock">' + nowStr + '</span>' +
+          '<span class="now-dot" aria-hidden="true"></span>' +
+          '<div class="now-rule"><span>現在進度</span></div>' +
+        '</li>'
+      );
+    }
+
     var isNext = idx === nextIdx;
-    return '<li class="'+(isNext?'next':'')+'">' +
-      '<span class="tm">'+escapeHtml(e.time)+'</span><span class="pt-dot" aria-hidden="true"></span>' +
-      '<span class="tl-body"><b>'+escapeHtml(e.title)+
-        (isNext?'<span class="now-tag">下一站</span>':'')+'</b>' +
-        (e.note ? '<span>'+escapeHtml(e.note)+'</span>' : '')+'</span>' +
-      '<span class="tl-actions">' +
-        '<button type="button" data-edit="'+escapeHtml(e.id)+'" aria-label="編輯行程 '+escapeHtml(e.title)+'">編輯</button>' +
-        '<button type="button" class="del" data-del="'+escapeHtml(e.id)+'" aria-label="刪除行程 '+escapeHtml(e.title)+'">刪除</button>' +
-      '</span></li>';
-  }).join(''));
+    var spanBadge = '';
+    if (endM !== null){
+      var dur = endM - startM;
+      spanBadge = '<span class="tl-span">' + escapeHtml(e.time) + ' – ' + escapeHtml(e.endTime) + ' · ' + formatDuration(dur) + '</span>';
+    }
+
+    htmlParts.push(
+      '<li class="tl-item' + (isNext ? ' next' : '') + '">' +
+        '<span class="tm">' + escapeHtml(e.time) + '</span>' +
+        '<span class="pt-dot" aria-hidden="true"></span>' +
+        '<div class="tl-body">' +
+          '<b>' + escapeHtml(e.title) + (isNext ? '<span class="now-tag">下一站</span>' : '') + '</b>' +
+          spanBadge +
+          (e.note ? '<span class="tl-note">' + escapeHtml(e.note) + '</span>' : '') +
+        '</div>' +
+        '<span class="tl-actions">' +
+          '<button type="button" data-edit="' + escapeHtml(e.id) + '">編輯</button>' +
+          '<button type="button" class="del" data-del="' + escapeHtml(e.id) + '">刪除</button>' +
+        '</span>' +
+      '</li>'
+    );
+
+    // 計算與下一筆行程之間的空檔
+    if (idx < list.length - 1){
+      var nextStartM = parseTime(list[idx + 1].time);
+      var prevEndM = endM !== null ? endM : startM;
+      var gapMins = nextStartM - prevEndM;
+      if (gapMins >= 20){
+        htmlParts.push(
+          '<li class="tl-gap">' +
+            '<span class="tm">空檔</span>' +
+            '<span class="gap-dot" aria-hidden="true"></span>' +
+            '<span class="gap-pill">空檔 ' + formatDuration(gapMins) + ' · 可安排移動或休息</span>' +
+          '</li>'
+        );
+      }
+    }
+  });
+
+  // 若現在時間晚於今日最後一筆行程，紅線顯示在最下方
+  if (!nowLineInserted && list.length > 0){
+    htmlParts.push(
+      '<li class="tl-now-line" aria-label="現在時間 ' + nowStr + '">' +
+        '<span class="now-clock">' + nowStr + '</span>' +
+        '<span class="now-dot" aria-hidden="true"></span>' +
+        '<div class="now-rule"><span>現在進度</span></div>' +
+      '</li>'
+    );
+  }
+
+  setHtml('timelineEl', htmlParts.join(''));
+
   var editBtns = $('timelineEl').querySelectorAll('[data-edit]');
   for (var a = 0; a < editBtns.length; a++){
     editBtns[a].addEventListener('click', function(){
@@ -729,6 +970,7 @@ function openScheduleForm(entryId){
   setText('scheduleFormTitle', entry ? '修改行程' : '新增行程');
   setText('sfSaveBtn', entry ? '儲存修改' : '儲存行程');
   $('sfTime').value = entry ? entry.time : '';
+  if ($('sfEndTime')) $('sfEndTime').value = entry ? (entry.endTime || '') : '';
   $('sfTitle').value = entry ? entry.title : '';
   $('sfNote').value = entry ? (entry.note || '') : '';
   $('scheduleForm').classList.add('open');
@@ -762,10 +1004,15 @@ $('sfCancelBtn').addEventListener('click', closeScheduleForm);
 $('scheduleForm').addEventListener('submit', function(e){
   e.preventDefault();
   var time = $('sfTime').value;
+  var endTime = $('sfEndTime') ? $('sfEndTime').value : '';
   var title = $('sfTitle').value.trim();
   var note = $('sfNote').value.trim();
   if (!time || !title){
-    toast('請先填好時間和行程名稱。');
+    toast('請先填好開始時間和行程名稱。');
+    return;
+  }
+  if (endTime && parseTime(endTime) <= parseTime(time)){
+    toast('結束時間必須晚於開始時間，若不確定可留白。');
     return;
   }
   var list = currentSchedule();
@@ -773,13 +1020,16 @@ $('scheduleForm').addEventListener('submit', function(e){
   if (wasEditing){
     for (var i = 0; i < list.length; i++){
       if (list[i].id === state.editingId){
-        list[i].time = time; list[i].title = title; list[i].note = note;
+        list[i].time = time;
+        list[i].endTime = endTime;
+        list[i].title = title;
+        list[i].note = note;
       }
     }
   } else {
     list.push({
       id:'entry-' + Date.now() + '-' + Math.floor(Math.random()*100000),
-      time:time, title:title, note:note
+      time:time, endTime:endTime, title:title, note:note
     });
   }
   sortSchedule(list);
@@ -1032,12 +1282,12 @@ $('locateBtn').addEventListener('click', function(){
 
 /* ---------- 交通方式比較卡片 + 路線計算 + 倒推時間比例尺 ---------- */
 var MODES = [
-  { key:'moto', label:'騎機車',    defaultMins:18 },
-  { key:'car',  label:'開車',      defaultMins:25 },
+  { key:'moto', label:'騎機車',      defaultMins:18 },
+  { key:'car',  label:'開車',        defaultMins:25 },
   { key:'mrt',  label:'捷運 + 步行', defaultMins:38 },
-  { key:'bus',  label:'公車',      defaultMins:45 },
-  { key:'bike', label:'騎 YouBike', defaultMins:55 },
-  { key:'walk', label:'步行',      defaultMins:70 }
+  { key:'bus',  label:'公車',        defaultMins:45 },
+  { key:'bike', label:'騎 YouBike',  defaultMins:55 },
+  { key:'walk', label:'步行',        defaultMins:70 }
 ];
 
 function getModeObj(key){
@@ -1086,8 +1336,8 @@ function renderModeGrid(){
 function geocodePlace(query){
   var q = query.trim();
   if (/^目前 GPS 位置/.test(q) && state.originCoords) return Promise.resolve(state.originCoords);
-  if (/^地圖選點/.test(q) && state.originCoords && state.originCoords.label === q) return Promise.resolve(state.originCoords);
-  if (/^地圖選點/.test(q) && state.destCoords && state.destCoords.label === q) return Promise.resolve(state.destCoords);
+  if (state.originCoords && state.originCoords.label === q) return Promise.resolve(state.originCoords);
+  if (state.destCoords && state.destCoords.label === q) return Promise.resolve(state.destCoords);
 
   var cityHint = currentCity().name;
   var searchText = /台灣|臺灣|市|縣/.test(q) ? q : (cityHint + ' ' + q);
@@ -1119,7 +1369,6 @@ function computeRouteFromCoords(p1, p2){
       distKm = +(routeData.routes[0].distance / 1000).toFixed(1);
       baseMins = Math.max(3, Math.round(routeData.routes[0].duration / 60));
 
-      // 在地圖上畫出路線
       if (routeMap && typeof L !== 'undefined' && routeData.routes[0].geometry){
         if (routeLine) routeMap.removeLayer(routeLine);
         var latlngs = routeData.routes[0].geometry.coordinates.map(function(c){ return [c[1], c[0]]; });
@@ -1158,7 +1407,7 @@ function searchAndCalculateRoute(){
   var originText = $('originInput').value.trim();
   var destText = $('destInput').value.trim();
   if (!originText || !destText){
-    setText('routeStatus', '請先在地圖點選或輸入「出發地」與「目的地」。');
+    setText('routeStatus', '請先在地圖點選、選常用地點或輸入「出發地」與「目的地」。');
     return;
   }
   var btn = $('calcRouteBtn');
@@ -1232,7 +1481,6 @@ function updateCalc(){
   setText('departTime', fmt(depart));
   setText('statDepart', fmt(depart));
 
-  // 更新倒推時間軸比例尺
   setText('tbDepart', fmt(depart) + ' 出發');
   setText('tbArrive', fmt(arrive) + ' 抵達');
   var totalSpan = Math.max(1, travel + buffer);
@@ -1324,7 +1572,7 @@ function askBot(q){
       var list = currentSchedule();
       list.push({
         id:'entry-' + Date.now() + '-' + Math.floor(Math.random()*100000),
-        time:timeStr, title:title, note:'由智慧管家加入'
+        time:timeStr, endTime:'', title:title, note:'由智慧管家加入'
       });
       sortSchedule(list);
       var saved = saveStored();
@@ -1419,6 +1667,9 @@ setInterval(function(){
 
 /* ---------- init ---------- */
 selectScenario(state.scn, false);
+renderSavedPlaces();
+setupAutocomplete('originInput', 'originAcList', true);
+setupAutocomplete('destInput', 'destAcList', false);
 initRouteMap();
 fetchOfficialApis();
-addMsg('早安！我是你的出門管家。今天去「'+state.scn.label+'」的清單已經準備好了，今日行程可以自己新增、修改，會存在此瀏覽器；也可以直接叫我幫你排。', 'bot');
+addMsg('早安！我是你的出門管家。今天去「'+state.scn.label+'」的清單已經準備好了，今日行程會顯示時段色塊、空檔與即時進度紅線；路線規劃支援地圖點選與常用地點一鍵套用。', 'bot');

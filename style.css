@@ -252,7 +252,48 @@
   .map-pin-btn.active-dest{background:var(--coral-soft);border-color:var(--coral);color:var(--coral)}
   .map-clear-btn{border:none;background:transparent;font-size:12px;font-weight:700;color:var(--muted);padding:4px 8px}
   .map-clear-btn:hover{color:var(--coral)}
-  .route-map{width:100%;height:220px;z-index:1}
+  .route-map{width:100%;height:215px;z-index:1}
+
+  /* 常用地點快捷膠囊 */
+  .saved-places-bar{
+    margin-top:12px;background:var(--card2);border:1px solid var(--line);
+    border-radius:14px;padding:10px 12px;
+  }
+  .saved-places-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;
+  }
+  .save-place-btn{
+    border:1px solid var(--line);background:var(--card);border-radius:999px;
+    padding:3px 10px;font-size:11.5px;font-weight:700;color:var(--teal-deep);
+  }
+  .save-place-btn:hover{background:var(--teal-soft);border-color:var(--teal)}
+  .saved-places-chips{display:flex;gap:6px;flex-wrap:wrap}
+  .place-chip{
+    display:inline-flex;align-items:center;gap:4px;
+    border:1.5px solid var(--line);background:var(--card);border-radius:999px;
+    padding:5px 11px;font-size:12.5px;font-weight:700;color:var(--ink);
+  }
+  .place-chip:hover{border-color:var(--teal);background:var(--teal-soft);color:var(--teal-deep)}
+  .place-chip .del-place{
+    margin-left:3px;color:var(--muted);font-size:11px;padding:0 2px;
+  }
+  .place-chip .del-place:hover{color:var(--coral)}
+
+  /* 輸入自動補全下拉清單 */
+  .autocomplete-wrap{position:relative}
+  .ac-list{
+    position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;
+    list-style:none;background:var(--card);border:1.5px solid var(--teal);
+    border-radius:14px;box-shadow:var(--shadow);z-index:30;max-height:210px;overflow-y:auto;
+  }
+  .ac-list li button{
+    width:100%;text-align:left;border:none;background:transparent;
+    padding:9px 12px;border-radius:10px;display:flex;flex-direction:column;gap:2px;
+  }
+  .ac-list li button:hover{background:var(--teal-soft)}
+  .ac-list b{font-size:13.5px;color:var(--ink)}
+  .ac-list span{font-size:11.5px;color:var(--muted)}
 
   .field{margin-bottom:16px}
   .field label{display:block;font-weight:700;font-size:14px;margin-bottom:8px}
@@ -295,18 +336,52 @@
   .tb-seg.travel{background:var(--teal);color:#fff}
   .tb-seg.buffer{background:var(--amber-soft);color:#7a5c00}
 
-  /* timeline + assistant */
+  /* ---------- 今日行程甘特時段 + 空檔 + 即時時間紅線 ---------- */
   .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
   @media(max-width:900px){.duo{grid-template-columns:minmax(0,1fr)}}
   .timeline{list-style:none;margin:0;padding:0;position:relative}
   .timeline::before{content:"";position:absolute;left:63px;top:10px;bottom:10px;width:2px;background:var(--line)}
-  .timeline li{display:flex;gap:18px;padding:11px 0;position:relative}
-  .timeline .tm{width:46px;flex:none;text-align:right;font-weight:900;font-size:14.5px;padding-top:1px}
-  .timeline .pt-dot{width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--teal);flex:none;margin-top:3px;z-index:1}
+  .timeline li.tl-item{display:flex;gap:18px;padding:10px 0;position:relative}
+  .timeline .tm{width:46px;flex:none;text-align:right;font-weight:900;font-size:14px;padding-top:2px}
+  .timeline .pt-dot{width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--teal);flex:none;margin-top:4px;z-index:1}
   .timeline li.next .pt-dot{background:var(--coral);border-color:var(--coral)}
-  .timeline b{display:block;font-size:15.5px}
-  .timeline span{color:var(--muted);font-size:13.5px;line-height:1.55}
-  .timeline .now-tag{font-size:11.5px;font-weight:900;color:#fff;background:var(--coral);border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:2px}
+  .timeline .tl-body{
+    flex:1;min-width:0;background:var(--card2);border:1px solid var(--line);
+    border-left:4px solid var(--teal);border-radius:12px;padding:9px 12px;
+  }
+  .timeline li.next .tl-body{border-left-color:var(--coral)}
+  .timeline b{display:block;font-size:15px}
+  .timeline .tl-span{
+    display:inline-block;margin-top:3px;font-size:12px;font-weight:700;
+    color:var(--teal-deep);background:var(--teal-soft);padding:2px 8px;border-radius:999px;
+  }
+  .timeline .tl-note{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:3px}
+  .timeline .now-tag{font-size:11px;font-weight:900;color:#fff;background:var(--coral);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:1px}
+
+  /* 行程間空檔提示條 */
+  .timeline li.tl-gap{display:flex;align-items:center;gap:18px;padding:3px 0;position:relative}
+  .timeline li.tl-gap .tm{font-size:11px;color:var(--muted);font-weight:700}
+  .timeline li.tl-gap .gap-dot{width:8px;height:8px;margin-left:3px;border-radius:50%;background:var(--line);flex:none;z-index:1}
+  .timeline li.tl-gap .gap-pill{
+    font-size:12px;font-weight:700;color:var(--muted);
+    border:1px dashed var(--line);border-radius:999px;padding:3px 11px;background:var(--card);
+  }
+
+  /* 即時時間紅線 */
+  .timeline li.tl-now-line{display:flex;align-items:center;gap:12px;padding:4px 0;position:relative;z-index:2}
+  .timeline li.tl-now-line .now-clock{
+    width:52px;flex:none;text-align:right;font-size:11.5px;font-weight:900;color:var(--coral);
+  }
+  .timeline li.tl-now-line .now-dot{
+    width:12px;height:12px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 4px var(--coral-soft);flex:none;
+  }
+  .timeline li.tl-now-line .now-rule{
+    flex:1;height:2px;background:var(--coral);position:relative;
+  }
+  .timeline li.tl-now-line .now-rule span{
+    position:absolute;right:0;top:-10px;background:var(--coral);color:#fff;
+    font-size:10.5px;font-weight:900;padding:1px 7px;border-radius:999px;
+  }
 
   .chat{display:grid;gap:12px;max-height:380px;overflow-y:auto;padding-right:4px}
   .msg{max-width:88%;padding:13px 17px;border-radius:18px;line-height:1.7;font-size:15px}
@@ -328,11 +403,10 @@
   }
   .add-schedule-btn:hover{filter:brightness(1.08)}
   .storage-note{margin:-4px 0 8px;color:var(--muted);font-size:13px;line-height:1.6}
-  .timeline .tl-body{flex:1;min-width:0}
-  .tl-actions{display:flex;gap:6px;flex:none;padding-top:1px}
+  .tl-actions{display:flex;flex-direction:column;gap:5px;flex:none;padding-top:2px}
   .tl-actions button{
     border:1.5px solid var(--line);background:var(--card);border-radius:999px;
-    padding:5px 11px;min-height:32px;font-size:12.5px;font-weight:700;color:var(--muted);
+    padding:4px 10px;font-size:12px;font-weight:700;color:var(--muted);
   }
   .tl-actions button:hover{border-color:var(--teal);color:var(--teal-deep);background:var(--teal-soft)}
   .tl-actions button.del:hover{border-color:var(--coral);color:var(--coral);background:var(--coral-soft)}
@@ -346,13 +420,13 @@
   }
   .schedule-form.open{display:block}
   .schedule-form h3{margin:0 0 14px;font-size:16px}
-  .sf-grid{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px}
-  @media(max-width:520px){.sf-grid{grid-template-columns:minmax(0,1fr)}}
+  .sf-grid-3{display:grid;grid-template-columns:125px 125px minmax(0,1fr);gap:10px}
+  @media(max-width:640px){.sf-grid-3{grid-template-columns:minmax(0,1fr)}}
   .sf-field{margin-bottom:12px}
   .sf-field label{display:block;font-weight:700;font-size:13.5px;margin-bottom:7px}
   .sf-field input{
-    width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:13px;
-    padding:0 14px;background:var(--card);font-size:15px;min-width:0;
+    width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:13px;
+    padding:0 12px;background:var(--card);font-size:14.5px;min-width:0;
   }
   .sf-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
   .sf-actions .btn{min-height:46px;padding:0 20px}
