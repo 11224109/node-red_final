@@ -1,8 +1,8 @@
 /* 智慧出門隨身管家 — script.js
    已整合系統即時時間、中央氣象署預報 API (F-C0032-001)、環境部 AQI API (含 3 秒超時自動備援)、
-   時分倒數顯示，以及空氣品質模擬後一鍵切回即時數據功能。 */
+   時分倒數顯示、空氣品質一鍵切回即時數據、出門清單初始全不勾選，以及輸入起訖點自動估算路程時間。 */
 
-/* ========== 請在這裡填入你的兩組官方 API 金鑰 ========== */
+/* ========== 兩組官方 API 金鑰 ========== */
 var CWA_API_KEY   = 'CWA-54A9B777-F424-4046-BF99-DBC473918D6D';
 var MOENV_API_KEY = '1911cdd6-6252-49b9-a508-2de801230978';
 
@@ -45,7 +45,7 @@ var ICONS = {
 
 var SCENARIOS = [
   { id:'school', label:'上學', icon:'book', desc:'筆電、課本、學生證一次帶齊',
-    dest:'學校教室', arrive:'09:00', travel:38, mode:'捷運 + 步行',
+    dest:'學校教室', arrive:'09:00', travel:38, modeKey:'mrt', mode:'捷運 + 步行',
     summary:'<b>9 點有課</b>，清單都幫你列好了，<b>8:12 前出門</b>最剛好。',
     items:[
       ['手機','出門必備','情境'],['錢包與悠遊卡','搭捷運要用','情境'],['鑰匙','回家開門','情境'],
@@ -65,7 +65,7 @@ var SCENARIOS = [
     ]
   },
   { id:'work', label:'上班', icon:'briefcase', desc:'識別證、筆電、會議資料',
-    dest:'公司辦公室', arrive:'09:30', travel:25, mode:'開車',
+    dest:'公司辦公室', arrive:'09:30', travel:25, modeKey:'car', mode:'開車',
     summary:'<b>10 點有週會</b>，資料記得帶齊，<b>8:55 前出門</b>即可。',
     items:[
       ['手機','出門必備','情境'],['錢包','出門必備','情境'],['鑰匙','回家開門','情境'],
@@ -85,7 +85,7 @@ var SCENARIOS = [
     ]
   },
   { id:'sport', label:'運動', icon:'dumbbell', desc:'水壺、毛巾、換洗衣物',
-    dest:'河濱公園', arrive:'08:30', travel:18, mode:'騎機車',
+    dest:'河濱公園', arrive:'08:30', travel:18, modeKey:'moto', mode:'騎機車',
     summary:'記得補水和熱身，<b>8:02 前出門</b>剛好。',
     items:[
       ['手機','出門必備','情境'],['鑰匙','回家開門','情境'],['運動水壺','至少帶 700ml','情境'],
@@ -105,7 +105,7 @@ var SCENARIOS = [
     ]
   },
   { id:'date', label:'約會', icon:'heart', desc:'穿搭、訂位、提早出門',
-    dest:'信義區餐廳', arrive:'12:00', travel:38, mode:'捷運 + 步行',
+    dest:'信義區餐廳', arrive:'12:00', travel:38, modeKey:'mrt', mode:'捷運 + 步行',
     summary:'餐廳已訂位，建議<b>11:12 前出門</b>，提早到不慌張。',
     items:[
       ['手機','出門必備','情境'],['錢包','出門必備','情境'],['鑰匙','回家開門','情境'],
@@ -125,7 +125,7 @@ var SCENARIOS = [
     ]
   },
   { id:'travel', label:'旅行', icon:'suitcase', desc:'證件、行李、充電器全檢',
-    dest:'台北車站', arrive:'10:20', travel:45, mode:'公車',
+    dest:'台北車站', arrive:'10:20', travel:45, modeKey:'bus', mode:'公車',
     summary:'今天出發去旅行，火車 <b>10:40 開</b>，<b>9:25 前出門</b>最保險。',
     items:[
       ['手機','出門必備','情境'],['錢包與證件','身分證、健保卡','情境'],['鑰匙','確認門窗都鎖好','情境'],
@@ -145,7 +145,7 @@ var SCENARIOS = [
     ]
   },
   { id:'medical', label:'看醫生', icon:'cross', desc:'健保卡、藥單、病歷資料',
-    dest:'診所', arrive:'09:00', travel:18, mode:'騎機車',
+    dest:'診所', arrive:'09:00', travel:18, modeKey:'moto', mode:'騎機車',
     summary:'診所 <b>9 點</b>開始看診，建議提早報到。<b>8:32 前出門</b>，健保卡別忘了。',
     items:[
       ['手機','出門必備','情境'],['錢包','掛號費與藥費','情境'],['鑰匙','回家開門','情境'],
@@ -165,7 +165,7 @@ var SCENARIOS = [
     ]
   },
   { id:'shopping', label:'購物採買', icon:'cart', desc:'購物清單、環保袋、會員卡',
-    dest:'大賣場', arrive:'10:00', travel:25, mode:'開車',
+    dest:'大賣場', arrive:'10:00', travel:25, modeKey:'car', mode:'開車',
     summary:'購物清單已經列好了，<b>9:25 前出門</b>避開人潮。',
     items:[
       ['手機','出門必備','情境'],['錢包與信用卡','出門必備','情境'],['鑰匙','回家開門','情境'],
@@ -185,7 +185,7 @@ var SCENARIOS = [
     ]
   },
   { id:'dinner', label:'朋友聚餐', icon:'coffee', desc:'訂位、禮物、回程交通',
-    dest:'中山站餐酒館', arrive:'18:30', travel:38, mode:'捷運 + 步行',
+    dest:'中山站餐酒館', arrive:'18:30', travel:38, modeKey:'mrt', mode:'捷運 + 步行',
     summary:'晚上聚餐，<b>17:42 前出門</b>搭捷運最穩。',
     items:[
       ['手機','出門必備','情境'],['錢包','分帳用','情境'],['鑰匙','回家開門','情境'],
@@ -289,7 +289,9 @@ var state = {
   weather: null,
   airLive: null,
   airAqi: 82,
-  isAirPreview: false
+  isAirPreview: false,
+  routeCalc: null,       // { distanceKm, baseDriveMins, originLabel, destLabel }
+  originCoords: null     // { lat, lon, label }
 };
 if (stored && stored.scenarioId){
   for (var si = 0; si < SCENARIOS.length; si++){
@@ -478,20 +480,26 @@ function renderScenarios(){
 
 function selectScenario(scn, announce){
   state.scn = scn;
-  state.items = scn.items.map(function(it, idx){
-    return { name:it[0], why:it[1], src:it[2], done: idx < 2 };
+  /* 修正 1：出門清單一開始全部不勾選（done: false） */
+  state.items = scn.items.map(function(it){
+    return { name:it[0], why:it[1], src:it[2], done:false };
   });
+  state.routeCalc = null;
   setText('heroScenario', scn.label);
   setHtml('heroSummary', scn.summary);
   setText('statDest', scn.dest);
   setText('statArrive', scn.arrive);
+  if ($('destInput')) $('destInput').value = scn.dest;
+  if ($('routeStatus')) setText('routeStatus', '');
+  if ($('gmapLink')) $('gmapLink').hidden = true;
   if ($('arriveInput')) $('arriveInput').value = scn.arrive;
   var sel = $('transportSelect');
   if (sel){
     for (var i=0;i<sel.options.length;i++){
-      if (+sel.options[i].value === scn.travel) sel.selectedIndex = i;
+      if (sel.options[i].value === scn.modeKey) sel.selectedIndex = i;
     }
   }
+  updateTransportOptionLabels();
   setText('departMode', scn.mode);
   renderScenarios();
   renderChecklist();
@@ -502,7 +510,7 @@ function selectScenario(scn, announce){
   renderTimeline();
   updateCalc();
   saveStored();
-  if (announce) toast('已切換到「'+scn.label+'」情境，清單和出發時間都重新生成了。');
+  if (announce) toast('已切換到「'+scn.label+'」情境，清單已重設為未勾選狀態。');
 }
 
 /* ---------- 清單 ---------- */
@@ -744,7 +752,6 @@ function renderTodayBrief(){
     '穿搭：' + state.scn.outfit[0][1] + '。');
 }
 
-/* 動態建立「切回即時數據」按鈕（拖動滑桿預覽時出現，點擊立刻還原即時數值） */
 function ensureResetAirBtn(){
   var btn = $('aqResetBtn');
   if (btn) return btn;
@@ -894,7 +901,159 @@ $('locateBtn').addEventListener('click', function(){
   }, { timeout:10000, maximumAge:600000 });
 });
 
-/* ---------- 出發規劃（時分倒數格式） ---------- */
+/* ---------- 修正 2：輸入起訖地點真實路程計算 + 多運具時間估算 ---------- */
+var TRANSPORT_META = {
+  moto: { label:'騎機車' },
+  car:  { label:'開車' },
+  mrt:  { label:'捷運 + 步行' },
+  bus:  { label:'公車' },
+  bike: { label:'騎 YouBike' },
+  walk: { label:'步行' }
+};
+
+function calcTravelMinsForMode(modeKey){
+  var sel = $('transportSelect');
+  var defaultMins = 38;
+  if (sel){
+    for (var i = 0; i < sel.options.length; i++){
+      if (sel.options[i].value === modeKey){
+        defaultMins = +(sel.options[i].getAttribute('data-default') || 38);
+      }
+    }
+  }
+  if (!state.routeCalc) return defaultMins;
+
+  var dist = state.routeCalc.distanceKm;
+  var drive = state.routeCalc.baseDriveMins;
+  if (modeKey === 'car')  return Math.max(5, Math.round(drive * 1.15));
+  if (modeKey === 'moto') return Math.max(4, Math.round(drive * 0.92));
+  if (modeKey === 'mrt')  return Math.max(10, Math.round(dist * 2.4 + 12)); // 含進站等車與步行
+  if (modeKey === 'bus')  return Math.max(10, Math.round(drive * 1.65 + 6));
+  if (modeKey === 'bike') return Math.max(6, Math.round(dist * 4.5));        // 約 13 km/h
+  if (modeKey === 'walk') return Math.max(5, Math.round(dist * 13.5));       // 約 4.5 km/h
+  return defaultMins;
+}
+
+function updateTransportOptionLabels(){
+  var sel = $('transportSelect');
+  if (!sel) return;
+  for (var i = 0; i < sel.options.length; i++){
+    var key = sel.options[i].value;
+    var mins = calcTravelMinsForMode(key);
+    var prefix = state.routeCalc ? '' : '約 ';
+    sel.options[i].textContent = TRANSPORT_META[key].label + ' · ' + prefix + mins + ' 分鐘';
+  }
+}
+
+function geocodePlace(query){
+  var q = query.trim();
+  // 若為 GPS 座標標記，直接使用已存座標
+  if (q === '目前 GPS 位置' && state.originCoords){
+    return Promise.resolve(state.originCoords);
+  }
+  var cityHint = currentCity().name;
+  var searchText = /台灣|臺灣|市|縣/.test(q) ? q : (cityHint + ' ' + q);
+  var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(searchText);
+  return fetch(url)
+    .then(function(r){ return r.json(); })
+    .then(function(arr){
+      if (Array.isArray(arr) && arr.length > 0){
+        return { lat:+arr[0].lat, lon:+arr[0].lon, label:q };
+      }
+      // 第二次不加縣市前綴再搜一次全台地標
+      var fallbackUrl = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=' + encodeURIComponent(q);
+      return fetch(fallbackUrl).then(function(r){ return r.json(); }).then(function(arr2){
+        if (Array.isArray(arr2) && arr2.length > 0){
+          return { lat:+arr2[0].lat, lon:+arr2[0].lon, label:q };
+        }
+        throw new Error('NOT_FOUND');
+      });
+    });
+}
+
+function calculateRealRoute(){
+  var originText = $('originInput').value.trim();
+  var destText = $('destInput').value.trim();
+  if (!originText || !destText){
+    setText('routeStatus', '請先輸入「出發地」與「目的地」再按計算路程。');
+    return;
+  }
+  var btn = $('calcRouteBtn');
+  btn.disabled = true;
+  btn.textContent = '計算中…';
+  setText('routeStatus', '正在查詢「' + originText + '」到「' + destText + '」的路程距離…');
+
+  Promise.all([geocodePlace(originText), geocodePlace(destText)])
+    .then(function(pts){
+      var p1 = pts[0], p2 = pts[1];
+      var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' +
+        p1.lon + ',' + p1.lat + ';' + p2.lon + ',' + p2.lat + '?overview=false';
+      return fetch(osrmUrl).then(function(r){ return r.json(); }).then(function(routeData){
+        var distKm, baseMins;
+        if (routeData && routeData.routes && routeData.routes.length > 0){
+          distKm = +(routeData.routes[0].distance / 1000).toFixed(1);
+          baseMins = Math.max(3, Math.round(routeData.routes[0].duration / 60));
+        } else {
+          // 直線距離 × 1.35 道路係數保底計算
+          distKm = +(distanceKm(p1.lat, p1.lon, p2.lat, p2.lon) * 1.35).toFixed(1);
+          baseMins = Math.max(5, Math.round(distKm * 2.2));
+        }
+        state.routeCalc = {
+          distanceKm: distKm,
+          baseDriveMins: baseMins,
+          originLabel: originText,
+          destLabel: destText
+        };
+        setText('statDest', destText);
+        setText('routeTag', '距離約 ' + distKm + ' 公里');
+        setText('routeStatus', '已算出路程：約 ' + distKm + ' 公里，已依各交通方式更新通勤時間。');
+
+        var gmap = $('gmapLink');
+        if (gmap){
+          gmap.href = 'https://www.google.com/maps/dir/?api=1&origin=' +
+            encodeURIComponent(originText) + '&destination=' + encodeURIComponent(destText);
+          gmap.hidden = false;
+        }
+        updateTransportOptionLabels();
+        updateCalc();
+        toast('已依「' + originText + ' → ' + destText + '」重新計算最晚出門時間！');
+      });
+    })
+    .catch(function(){
+      setText('routeStatus', '找不到其中一個地點的座標，建議輸入更完整的地標或路名（例如「台北車站」）。');
+    })
+    .finally(function(){
+      btn.disabled = false;
+      btn.textContent = '計算路程';
+    });
+}
+
+if ($('calcRouteBtn')){
+  $('calcRouteBtn').addEventListener('click', calculateRealRoute);
+}
+if ($('originGpsBtn')){
+  $('originGpsBtn').addEventListener('click', function(){
+    if (!navigator.geolocation){
+      toast('瀏覽器不支援定位，請直接輸入出發地址。');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '定位中…';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      btn.disabled = false;
+      btn.textContent = '目前位置';
+      state.originCoords = { lat:pos.coords.latitude, lon:pos.coords.longitude, label:'目前 GPS 位置' };
+      $('originInput').value = '目前 GPS 位置';
+      if ($('destInput').value.trim()) calculateRealRoute();
+    }, function(){
+      btn.disabled = false;
+      btn.textContent = '目前位置';
+      toast('無法取得目前位置，請手動輸入出發地。');
+    }, { timeout:8000 });
+  });
+}
+
 function formatDuration(totalMins){
   var h = Math.floor(totalMins / 60);
   var m = totalMins % 60;
@@ -905,19 +1064,27 @@ function formatDuration(totalMins){
 
 function updateCalc(){
   var arrive = parseTime($('arriveInput').value || state.scn.arrive);
-  var travel = +$('transportSelect').value;
+  var modeKey = $('transportSelect') ? $('transportSelect').value : state.scn.modeKey;
+  var modeLabel = TRANSPORT_META[modeKey] ? TRANSPORT_META[modeKey].label : state.scn.mode;
+  var travel = calcTravelMinsForMode(modeKey);
   var buffer = +$('bufferRange').value;
+  var destName = ($('destInput') && $('destInput').value.trim()) ? $('destInput').value.trim() : state.scn.dest;
+
+  setText('departMode', modeLabel);
+  setText('statArrive', fmt(arrive));
+  setText('statDest', destName);
   setText('bufferVal', buffer + ' 分鐘');
   var depart = arrive - travel - buffer;
   setText('calcOut', fmt(depart));
-  setText('calcNote', '車程約 ' + travel + ' 分鐘，預留 ' + buffer + ' 分鐘緩衝，' + fmt(arrive) + ' 準時抵達。');
+  var distHint = state.routeCalc ? ('（路程約 ' + state.routeCalc.distanceKm + ' 公里）') : '';
+  setText('calcNote', modeLabel + '約 ' + travel + ' 分鐘' + distHint + '，預留 ' + buffer + ' 分鐘緩衝，' + fmt(arrive) + ' 準時抵達。');
   setText('departTime', fmt(depart));
   setText('statDepart', fmt(depart));
   var diff = depart - getNowMinutes();
   setText('departCd', diff > 0 ? '還有 ' + formatDuration(diff) :
     (diff === 0 ? '就是現在，出發！' : '已超過建議時間 ' + formatDuration(-diff)));
   var aqTag = state.isAirPreview ? 'AQI 預覽 ' : 'AQI ';
-  setText('departNote', '前往' + state.scn.dest + '，' + state.scn.mode +
+  setText('departNote', '前往' + destName + '，' + modeLabel +
     '約 ' + travel + ' 分鐘。空氣' + aqiLevel(state.airAqi).label +
     '（' + aqTag + state.airAqi + '），' + airShortText() +
     '。出發前記得再確認一次清單。');
@@ -939,8 +1106,9 @@ $('addForm').addEventListener('submit', function(e){
 
 $('readyBtn').addEventListener('click', function(){
   var missing = state.items.filter(function(it){return !it.done;});
+  var destName = ($('destInput') && $('destInput').value.trim()) ? $('destInput').value.trim() : state.scn.dest;
   if (missing.length === 0){
-    toast('全部帶齊了！前往' + state.scn.dest + '，路上小心，祝你今天順利。');
+    toast('全部帶齊了！前往' + destName + '，路上小心，祝你今天順利。');
   } else {
     toast('等一下，還有 ' + missing.length + ' 項沒確認：' +
       missing.slice(0,3).map(function(it){return it.name;}).join('、') +

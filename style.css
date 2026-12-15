@@ -1,4 +1,4 @@
-/* 智慧出門隨身管家 — style.css（原本設計風格） */
+/* 智慧出門隨身管家 — style.css */
   :root{
     --bg:#e9f0ec; --bg2:#dce9e2; --card:#ffffff; --card2:#f4f8f5;
     --ink:#13211c; --muted:#5b6f67; --line:#d7e2db;
@@ -102,7 +102,7 @@
   .locate-btn:disabled{opacity:.55;cursor:wait}
   .wx-status{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.6;min-height:1.6em}
 
-  /* 空氣品質（環境部 AQI 建議邏輯預覽） */
+  /* 空氣品質 */
   .air{margin-top:18px;padding:24px 28px;display:grid;grid-template-columns:205px minmax(0,1fr) 252px;gap:28px;align-items:start;scroll-margin-top:84px}
   @media(max-width:980px){
     .air{grid-template-columns:190px minmax(0,1fr)}
@@ -242,9 +242,17 @@
 
   .field{margin-bottom:16px}
   .field label{display:block;font-weight:700;font-size:14px;margin-bottom:8px}
-  .field input[type="time"],.field select{
+  .field input[type="time"],.field input[type="text"],.field select{
     width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:14px;
     padding:0 14px;background:var(--card);font-size:16px;font-weight:700;
+  }
+  .route-input-row{display:flex;gap:8px}
+  .route-input-row input{flex:1;min-width:0;font-size:15px !important;font-weight:500 !important}
+  .route-gps-btn,.route-calc-btn{flex:none;padding:0 14px;min-height:50px;font-size:13.5px;white-space:nowrap}
+  .route-status{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--teal-deep);font-weight:700}
+  .gmap-link{
+    display:inline-block;margin-top:10px;font-size:13px;font-weight:700;
+    color:var(--teal-deep);text-decoration:underline;
   }
   .field input[type="range"]{width:100%;min-height:40px;accent-color:var(--teal)}
   .range-val{font-weight:900;color:var(--teal)}

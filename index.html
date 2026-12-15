@@ -156,7 +156,25 @@
         </div>
 
         <div class="card panel" id="planner" style="scroll-margin-top:84px">
-          <div class="card-head"><h2>出發時間規劃</h2><span class="tag">自己算算看</span></div>
+          <div class="card-head"><h2>出發時間規劃</h2><span class="tag" id="routeTag">輸入地點自動估算</span></div>
+
+          <div class="field">
+            <label for="originInput">出發地</label>
+            <div class="route-input-row">
+              <input type="text" id="originInput" placeholder="輸入地址或地標，例如：台北車站" maxlength="50">
+              <button type="button" class="btn ghost route-gps-btn" id="originGpsBtn" title="使用目前 GPS 位置">目前位置</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="destInput">目的地</label>
+            <div class="route-input-row">
+              <input type="text" id="destInput" placeholder="輸入目的地，例如：台北101" maxlength="50">
+              <button type="button" class="btn route-calc-btn" id="calcRouteBtn">計算路程</button>
+            </div>
+            <p class="route-status" id="routeStatus" aria-live="polite"></p>
+          </div>
+
           <div class="field">
             <label for="arriveInput">希望抵達時間</label>
             <input type="time" id="arriveInput" value="09:00">
@@ -164,12 +182,12 @@
           <div class="field">
             <label for="transportSelect">交通方式</label>
             <select id="transportSelect">
-              <option value="18">騎機車 · 約 18 分鐘</option>
-              <option value="25">開車 · 約 25 分鐘</option>
-              <option value="38" selected>捷運 + 步行 · 約 38 分鐘</option>
-              <option value="45">公車 · 約 45 分鐘</option>
-              <option value="55">騎 YouBike · 約 55 分鐘</option>
-              <option value="70">步行 · 約 70 分鐘</option>
+              <option value="moto" data-default="18">騎機車 · 約 18 分鐘</option>
+              <option value="car" data-default="25">開車 · 約 25 分鐘</option>
+              <option value="mrt" data-default="38" selected>捷運 + 步行 · 約 38 分鐘</option>
+              <option value="bus" data-default="45">公車 · 約 45 分鐘</option>
+              <option value="bike" data-default="55">騎 YouBike · 約 55 分鐘</option>
+              <option value="walk" data-default="70">步行 · 約 70 分鐘</option>
             </select>
           </div>
           <div class="field">
@@ -180,6 +198,7 @@
             <div class="k">最晚出門時間</div>
             <div class="v" id="calcOut">8:12</div>
             <p id="calcNote"></p>
+            <a id="gmapLink" class="gmap-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>開啟 Google Maps 查看實際路線 ↗</a>
           </div>
         </div>
       </div>
@@ -252,7 +271,7 @@
       <div class="step"><div class="no">一</div><b>選情境</b><p>上學、上班、運動、約會、旅行……從 8 種常用情境中選擇，一鍵套用。</p></div>
       <div class="step"><div class="no">二</div><b>智慧生成</b><p>結合情境模板、行程與空氣品質，自動列出要帶的東西和穿搭建議。</p></div>
       <div class="step"><div class="no">三</div><b>勾選確認</b><p>出門前逐項檢查，進度一目了然，沒帶的東西會被特別提醒。</p></div>
-      <div class="step"><div class="no">四</div><b>準時出發</b><p>依交通方式與緩衝時間算出最晚出門時刻，並顯示倒數提醒。</p></div>
+      <div class="step"><div class="no">四</div><b>準時出發</b><p>輸入地點並依交通方式與緩衝時間算出最晚出門時刻，顯示倒數提醒。</p></div>
     </div>
   </section>
 
@@ -264,6 +283,6 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="script.js?v=2.0"></script>
+<script src="script.js?v=5"></script>
 </body>
 </html>
