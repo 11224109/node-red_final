@@ -25,8 +25,7 @@
     <div class="nav-links" role="tablist" aria-label="功能分頁切換">
       <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-tab="today">今日總覽</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="air">天氣與空氣</button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="checklist">出門清單</button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="assistant">行程與管家</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="checklist">清單與行程</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="scenarios">情境中心</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="planner">出發規劃</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="calendar">行事曆預約</button>
@@ -37,7 +36,7 @@
 
 <div class="wrap">
 
-  <!-- ===== 分頁 1：今日總覽（已移除下方四格快速跳轉按鈕） ===== -->
+  <!-- ===== 分頁 1：今日總覽 ===== -->
   <div class="tab-view active" id="view-today" role="tabpanel">
     <div class="hero" id="today">
       <div class="card hero-main">
@@ -79,7 +78,7 @@
     </div>
   </div>
 
-  <!-- ===== 分頁 2：天氣與空氣品質（含每小時趨勢折線／長條圖） ===== -->
+  <!-- ===== 分頁 2：天氣與空氣品質趨勢 ===== -->
   <div class="tab-view" id="view-air" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
@@ -157,49 +156,40 @@
     </div>
   </div>
 
-  <!-- ===== 分頁 3：智慧出門清單與穿搭 ===== -->
+  <!-- ===== 分頁 3：出門清單與今日行程（合併整合） ===== -->
   <div class="tab-view" id="view-checklist" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
-        <h2>智慧出門清單與穿搭建議</h2>
-        <p>情境模板自動列出要帶的東西。逐項點選打勾確認，也可以自己新增或刪除不需要的項目。</p>
+        <h2>出門清單與今日行程</h2>
+        <p>左側逐項打勾確認隨身物品與穿搭建議；右側檢視今日甘特時段行程與空檔提醒，隨時也能點擊右下角動態小管家幫你排行程。</p>
       </div>
     </div>
     <div class="main-grid">
-      <div class="card panel">
-        <div class="progress-row">
-          <div class="ring" id="ring"><i id="ringPct">0%</i></div>
-          <div class="pt">
-            <b id="progressTitle">開始準備吧</b>
-            <p id="progressSub"></p>
-          </div>
-        </div>
-        <ul class="checklist" id="checklistEl"></ul>
-        <form class="add-row" id="addForm">
-          <input id="addInput" type="text" placeholder="自己加一項，例如：行動電源" aria-label="新增清單項目" maxlength="30">
-          <button class="btn ghost" type="submit">加入</button>
-        </form>
-        <button class="btn ready-btn" id="readyBtn" type="button">出門前最後確認</button>
-      </div>
-
+      <!-- 左欄：出門清單 + 穿搭建議 -->
       <div class="stack">
+        <div class="card panel">
+          <div class="progress-row">
+            <div class="ring" id="ring"><i id="ringPct">0%</i></div>
+            <div class="pt">
+              <b id="progressTitle">開始準備吧</b>
+              <p id="progressSub"></p>
+            </div>
+          </div>
+          <ul class="checklist" id="checklistEl"></ul>
+          <form class="add-row" id="addForm">
+            <input id="addInput" type="text" placeholder="自己加一項，例如：行動電源" aria-label="新增清單項目" maxlength="30">
+            <button class="btn ghost" type="submit">加入</button>
+          </form>
+          <button class="btn ready-btn" id="readyBtn" type="button">出門前最後確認</button>
+        </div>
+
         <div class="card panel">
           <div class="card-head"><h2>穿搭與提醒</h2><span class="tag" id="outfitTag">依情境生成</span></div>
           <ul class="outfit-list" id="outfitEl"></ul>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- ===== 分頁 4：今日行程與智慧管家 ===== -->
-  <div class="tab-view" id="view-assistant" role="tabpanel" hidden>
-    <div class="sec-head">
-      <div>
-        <h2>今日行程與智慧管家</h2>
-        <p>今日行程支援甘特時段色塊、空檔自動計算與即時時間紅線，修改會自動存在這台裝置的瀏覽器。也可以直接叫管家幫你排，例如「幫我新增 15:00 專題討論」。</p>
-      </div>
-    </div>
-    <div class="duo">
+      <!-- 右欄：今日行程時間軸 -->
       <div class="card panel">
         <div class="card-head">
           <h2>今日行程</h2>
@@ -208,7 +198,7 @@
             <button type="button" class="add-schedule-btn" id="addScheduleBtn">＋ 新增行程</button>
           </div>
         </div>
-        <p class="storage-note">每個情境各有一份行程，時間軸會自動標出「現在時間紅線」與行程間空檔。</p>
+        <p class="storage-note">每個情境與行事曆預約都會同步到此時間軸，自動標出「現在進度紅線」與行程空檔。</p>
         <ul class="timeline" id="timelineEl"></ul>
         <div class="schedule-empty" id="scheduleEmpty" hidden>這個情境目前沒有行程。<br>按「＋ 新增行程」排下第一筆吧。</div>
         <form class="schedule-form" id="scheduleForm">
@@ -237,19 +227,10 @@
           </div>
         </form>
       </div>
-      <div class="card panel">
-        <div class="card-head"><h2>問問智慧管家</h2><span class="tag">即時天氣空品連動</span></div>
-        <div class="chat" id="chatEl" aria-live="polite"></div>
-        <div class="chips" id="chipRow"></div>
-        <form class="add-row" id="chatForm" style="margin-top:0">
-          <input id="chatInput" type="text" placeholder="例如：我等一下要去面試" aria-label="向智慧管家提問" maxlength="60">
-          <button class="btn" type="submit">送出</button>
-        </form>
-      </div>
     </div>
   </div>
 
-  <!-- ===== 分頁 5：情境中心 ===== -->
+  <!-- ===== 分頁 4：情境中心 ===== -->
   <div class="tab-view" id="view-scenarios" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
@@ -296,7 +277,7 @@
     <div class="scenarios" id="scenarioGrid" role="group" aria-label="選擇出門情境"></div>
   </div>
 
-  <!-- ===== 分頁 6：出發時間規劃與互動地圖 ===== -->
+  <!-- ===== 分頁 5：出發時間規劃與互動地圖 ===== -->
   <div class="tab-view" id="view-planner" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
@@ -413,12 +394,12 @@
     </div>
   </div>
 
-  <!-- ===== 分頁 7：行事曆提前預約（含出發地 GPS 定位、目的地輸入與自動路線連動） ===== -->
+  <!-- ===== 分頁 6：行事曆提前預約（新增交通工具選擇 + GPS 定位 + 目的地） ===== -->
   <div class="tab-view" id="view-calendar" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
         <h2>行事曆提前預約</h2>
-        <p>點選行事曆上的未來日期，提前設定好當天的出門情境、出發地（可用 GPS 定位）、目的地與行程；到了那一天打開網頁就會自動套用並規劃路線。</p>
+        <p>點選行事曆上的未來日期，提前設定好當天的出門情境、交通工具、出發地（可用 GPS 定位）、目的地與行程；到了那一天打開網頁就會自動套用。</p>
       </div>
       <button type="button" class="btn ghost" id="calJumpTodayBtn">回到今天</button>
     </div>
@@ -449,13 +430,23 @@
         </div>
 
         <form id="calPlanForm">
-          <div class="sf-grid-2">
+          <div class="sf-grid-3-cal">
             <div class="sf-field">
               <label for="calScenarioSelect">當天套用情境</label>
               <select id="calScenarioSelect"></select>
             </div>
             <div class="sf-field">
-              <label for="calArriveInput">預設抵達時間（選填）</label>
+              <label for="calModeSelect">預設交通工具</label>
+              <select id="calModeSelect">
+                <option value="transit">大眾交通工具</option>
+                <option value="moto">騎機車</option>
+                <option value="car">開車</option>
+                <option value="bike">騎 YouBike</option>
+                <option value="walk">步行</option>
+              </select>
+            </div>
+            <div class="sf-field">
+              <label for="calArriveInput">預設抵達時間</label>
               <input type="time" id="calArriveInput">
             </div>
           </div>
@@ -478,7 +469,7 @@
           <div class="cal-events-box">
             <div class="cal-events-head">
               <b>當天額外行程安排</b>
-              <span>會同步顯示在當天的「今日行程」</span>
+              <span>會同步顯示在當天的「清單與行程」</span>
             </div>
             <ul class="cal-event-list" id="calEventList"></ul>
             <div class="cal-add-ev-row">
@@ -504,9 +495,54 @@
   </footer>
 </div>
 
+<!-- ===== 全站常駐：可自由拖曳移動的動態小管家 ===== -->
+<div class="butler-widget" id="butlerWidget" aria-label="智慧小管家浮動精靈">
+  <button type="button" class="butler-avatar" id="butlerToggleBtn" title="點我呼叫智慧管家（可拖曳移動位置）" aria-expanded="false" aria-controls="butlerDrawer">
+    <span class="butler-pulse" aria-hidden="true"></span>
+    <svg class="butler-svg" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+      <!-- 天線與發光球 -->
+      <line x1="32" y1="6" x2="32" y2="14" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+      <circle class="butler-antenna-dot" cx="32" cy="5" r="3.5" fill="#ffd166"/>
+      <!-- 機器管家頭部 -->
+      <rect x="12" y="14" width="40" height="32" rx="14" fill="#ffffff"/>
+      <rect x="16" y="19" width="32" height="20" rx="9" fill="#13211c"/>
+      <!-- 動態眨眼眼睛 -->
+      <g class="butler-eyes">
+        <circle cx="25" cy="29" r="3.4" fill="#2fbfa3"/>
+        <circle cx="39" cy="29" r="3.4" fill="#2fbfa3"/>
+        <circle cx="26" cy="28" r="1.1" fill="#ffffff"/>
+        <circle cx="40" cy="28" r="1.1" fill="#ffffff"/>
+      </g>
+      <!-- 微笑嘴巴 -->
+      <path d="M28 34 Q32 37.5 36 34" fill="none" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- 小領結 -->
+      <polygon points="24,52 32,49 24,46" fill="#f0643c"/>
+      <polygon points="40,52 32,49 40,46" fill="#f0643c"/>
+      <circle cx="32" cy="49" r="2.2" fill="#ffd166"/>
+    </svg>
+    <span class="butler-label">智慧管家</span>
+  </button>
+
+  <div class="butler-drawer card" id="butlerDrawer" hidden role="dialog" aria-label="智慧管家對話視窗">
+    <div class="butler-drawer-head">
+      <div class="bd-title">
+        <b>🤖 智慧出門小管家</b>
+        <span>可拖曳圖示移動位置 · 即時天氣空品連動</span>
+      </div>
+      <button type="button" class="butler-close-btn" id="butlerCloseBtn" aria-label="收合智慧管家">✕</button>
+    </div>
+    <div class="chat butler-chat-box" id="chatEl" aria-live="polite"></div>
+    <div class="chips butler-chips" id="chipRow"></div>
+    <form class="add-row butler-form" id="chatForm">
+      <input id="chatInput" type="text" placeholder="例如：幫我新增 15:00 專題討論" aria-label="向智慧管家提問" maxlength="60">
+      <button class="btn" type="submit">送出</button>
+    </form>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="script.js?v=13"></script>
+<script src="script.js?v=14"></script>
 </body>
 </html>

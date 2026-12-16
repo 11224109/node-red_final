@@ -254,7 +254,7 @@ var DEFAULT_SAVED_PLACES = [
   { id:'p-taichung',   name:'🚉 台中車站', label:'台中車站', lat:24.1368, lon:120.6850 }
 ];
 
-var STORAGE_KEY = 'goout-assistant.schedule.v5';
+var STORAGE_KEY = 'goout-assistant.schedule.v6';
 
 function seedSchedule(scn){
   return (scn.timeline || []).map(function(t, idx){
@@ -275,8 +275,8 @@ function seedAllSchedules(scnList){
 function loadStored(){
   try {
     var raw = window.localStorage.getItem(STORAGE_KEY) ||
-              window.localStorage.getItem('goout-assistant.schedule.v4') ||
-              window.localStorage.getItem('goout-assistant.schedule.v3');
+              window.localStorage.getItem('goout-assistant.schedule.v5') ||
+              window.localStorage.getItem('goout-assistant.schedule.v4');
     if (!raw) return null;
     var data = JSON.parse(raw);
     if (!data || typeof data !== 'object') return null;
@@ -313,7 +313,8 @@ function loadStored(){
       appliedCalDate: typeof data.appliedCalDate === 'string' ? data.appliedCalDate : '',
       scenarioId: data.scenarioId,
       locationId: data.locationId,
-      savedPlaces: Array.isArray(data.savedPlaces) ? data.savedPlaces : null
+      savedPlaces: Array.isArray(data.savedPlaces) ? data.savedPlaces : null,
+      butlerPos: (data.butlerPos && typeof data.butlerPos.left === 'number' && typeof data.butlerPos.top === 'number') ? data.butlerPos : null
     };
   } catch (err) {
     return null;
@@ -338,6 +339,7 @@ var state = {
   calDraftOriginCoords: null,
   calDraftDestCoords: null,
   savedPlaces: (stored && stored.savedPlaces) ? stored.savedPlaces : DEFAULT_SAVED_PLACES.slice(),
+  butlerPos: stored ? stored.butlerPos : null,
   editingId: null,
   locationId: (stored && lookupCity(stored.locationId)) ? stored.locationId : 'taipei',
   restoredLocation: !!(stored && lookupCity(stored.locationId)),
@@ -380,7 +382,8 @@ function saveStored(){
       appliedCalDate: state.appliedCalDate,
       scenarioId: state.scn.id,
       locationId: state.locationId,
-      savedPlaces: state.savedPlaces
+      savedPlaces: state.savedPlaces,
+      butlerPos: state.butlerPos
     }));
     return true;
   } catch (err) {
@@ -424,9 +427,9 @@ function toast(msg){
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
 
-/* ---------- 分頁式畫面切換（依指定順序排列） ---------- */
+/* ---------- 分頁式畫面切換（清單與行程已合併） ---------- */
 function switchTab(tabName){
-  var validTabs = ['today','air','checklist','assistant','scenarios','planner','calendar'];
+  var validTabs = ['today','air','checklist','scenarios','planner','calendar'];
   if (validTabs.indexOf(tabName) < 0) tabName = 'today';
   state.activeTab = tabName;
 
@@ -464,12 +467,153 @@ document.addEventListener('click', function(e){
   }
 });
 
-/* ---------- 行事曆提前預約功能（支援出發地 GPS 定位、目的地與自動路線計算） ---------- */
+/* ---------- 全站常駐：可拖曳移動的動態小管家 ---------- */
+function positionButlerDrawer(){
+  var widget = $('butlerWidget');
+  var drawer = $('butlerDrawer');
+  if (!widget || !drawer || drawer.hidden) return;
+
+  var rect = widget.getBoundingClientRect();
+  var dw = Math.min(window.innerWidth * 0.92, 390);
+  var dh = drawer.offsetHeight || 420;
+
+  var left = rect.right - dw;
+  if (left < 12) left = 12;
+  if (left + dw > window.innerWidth - 12) left = window.innerWidth - dw - 12;
+
+  var top = rect.top - dh - 12;
+  if (top < 12){
+    top = rect.bottom + 12;
+    if (top + dh > window.innerHeight - 12){
+      top = Math.max(12, window.innerHeight - dh - 12);
+    }
+  }
+
+  drawer.style.left = Math.round(left) + 'px';
+  drawer.style.top = Math.round(top) + 'px';
+  drawer.style.right = 'auto';
+  drawer.style.bottom = 'auto';
+}
+
+function toggleButlerDrawer(forceOpen){
+  var drawer = $('butlerDrawer');
+  var btn = $('butlerToggleBtn');
+  if (!drawer || !btn) return;
+  var nextOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.hidden;
+  drawer.hidden = !nextOpen;
+  btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+  if (nextOpen){
+    positionButlerDrawer();
+    var box = $('chatEl');
+    if (box) box.scrollTop = box.scrollHeight;
+    setTimeout(function(){
+      if ($('chatInput')) $('chatInput').focus();
+    }, 100);
+  }
+}
+
+function initDraggableButler(){
+  var widget = $('butlerWidget');
+  var btn = $('butlerToggleBtn');
+  var closeBtn = $('butlerCloseBtn');
+  if (!widget || !btn) return;
+
+  if (state.butlerPos){
+    var maxL = Math.max(10, window.innerWidth - 82);
+    var maxT = Math.max(10, window.innerHeight - 86);
+    var clampedL = Math.min(Math.max(10, state.butlerPos.left), maxL);
+    var clampedT = Math.min(Math.max(10, state.butlerPos.top), maxT);
+    widget.style.left = clampedL + 'px';
+    widget.style.top = clampedT + 'px';
+    widget.style.right = 'auto';
+    widget.style.bottom = 'auto';
+  }
+
+  var isDragging = false;
+  var hasMoved = false;
+  var startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+  btn.addEventListener('pointerdown', function(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    isDragging = true;
+    hasMoved = false;
+    var rect = widget.getBoundingClientRect();
+    startX = e.clientX;
+    startY = e.clientY;
+    origLeft = rect.left;
+    origTop = rect.top;
+    widget.classList.add('dragging');
+    if (btn.setPointerCapture) btn.setPointerCapture(e.pointerId);
+  });
+
+  window.addEventListener('pointermove', function(e){
+    if (!isDragging) return;
+    var dx = e.clientX - startX;
+    var dy = e.clientY - startY;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5){
+      hasMoved = true;
+    }
+    if (!hasMoved) return;
+
+    var maxL = Math.max(8, window.innerWidth - widget.offsetWidth - 8);
+    var maxT = Math.max(8, window.innerHeight - widget.offsetHeight - 8);
+    var nextL = Math.min(Math.max(8, origLeft + dx), maxL);
+    var nextT = Math.min(Math.max(8, origTop + dy), maxT);
+
+    widget.style.left = Math.round(nextL) + 'px';
+    widget.style.top = Math.round(nextT) + 'px';
+    widget.style.right = 'auto';
+    widget.style.bottom = 'auto';
+    positionButlerDrawer();
+  });
+
+  window.addEventListener('pointerup', function(e){
+    if (!isDragging) return;
+    isDragging = false;
+    widget.classList.remove('dragging');
+    if (btn.releasePointerCapture && e.pointerId !== undefined){
+      try { btn.releasePointerCapture(e.pointerId); } catch (err){}
+    }
+    if (hasMoved){
+      var rect = widget.getBoundingClientRect();
+      state.butlerPos = { left: Math.round(rect.left), top: Math.round(rect.top) };
+      saveStored();
+    } else {
+      toggleButlerDrawer();
+    }
+  });
+
+  if (closeBtn){
+    closeBtn.addEventListener('click', function(){
+      toggleButlerDrawer(false);
+    });
+  }
+
+  window.addEventListener('resize', function(){
+    if (state.butlerPos){
+      var maxL = Math.max(8, window.innerWidth - widget.offsetWidth - 8);
+      var maxT = Math.max(8, window.innerHeight - widget.offsetHeight - 8);
+      var clampedL = Math.min(Math.max(8, state.butlerPos.left), maxL);
+      var clampedT = Math.min(Math.max(8, state.butlerPos.top), maxT);
+      widget.style.left = clampedL + 'px';
+      widget.style.top = clampedT + 'px';
+    }
+    positionButlerDrawer();
+  });
+}
+
+/* ---------- 行事曆提前預約功能（含選擇交通工具、出發地 GPS 定位與目的地） ---------- */
 function applyCalendarPlanForDate(dateStr, isAutoOnLoad){
   var plan = state.calendarPlans[dateStr];
   if (!plan) return false;
   var scn = findScenarioById(plan.scenarioId) || DEFAULT_SCENARIOS[0];
   selectScenario(scn, false);
+
+  if (plan.modeKey && getModeObj(plan.modeKey)){
+    state.selectedModeKey = plan.modeKey;
+    renderModeGrid();
+    renderTransitOptions();
+  }
 
   if (plan.origin && plan.origin.trim()){
     if (plan.originCoords){
@@ -511,7 +655,6 @@ function applyCalendarPlanForDate(dateStr, isAutoOnLoad){
     renderTimeline();
   }
 
-  // 若行事曆有預約起終點，自動規劃路線並更新出發時間
   if (plan.originCoords && plan.destCoords){
     computeRouteFromCoords(plan.originCoords, plan.destCoords);
   } else if (plan.origin && plan.origin.trim() && plan.dest && plan.dest.trim()){
@@ -618,6 +761,7 @@ function loadCalendarDateForm(dateStr){
   var plan = state.calendarPlans[dateStr];
   if (plan){
     $('calScenarioSelect').value = findScenarioById(plan.scenarioId) ? plan.scenarioId : state.scn.id;
+    if ($('calModeSelect')) $('calModeSelect').value = plan.modeKey || state.scn.modeKey || 'transit';
     $('calArriveInput').value = plan.arrive || '';
     if ($('calOriginInput')) $('calOriginInput').value = plan.origin || '';
     $('calDestInput').value = plan.dest || '';
@@ -627,6 +771,7 @@ function loadCalendarDateForm(dateStr){
     if ($('calDeletePlanBtn')) $('calDeletePlanBtn').hidden = false;
   } else {
     $('calScenarioSelect').value = state.scn.id;
+    if ($('calModeSelect')) $('calModeSelect').value = state.scn.modeKey || 'transit';
     $('calArriveInput').value = '';
     if ($('calOriginInput')) $('calOriginInput').value = '';
     $('calDestInput').value = '';
@@ -638,7 +783,15 @@ function loadCalendarDateForm(dateStr){
   renderCalDraftEvents();
 }
 
-// 行事曆「出發地」直接使用 GPS 定位
+if ($('calScenarioSelect')){
+  $('calScenarioSelect').addEventListener('change', function(){
+    var scn = findScenarioById(this.value);
+    if (scn && $('calModeSelect') && !state.calendarPlans[state.calSelectedDate]){
+      $('calModeSelect').value = scn.modeKey || 'transit';
+    }
+  });
+}
+
 if ($('calOriginGpsBtn')){
   $('calOriginGpsBtn').addEventListener('click', function(){
     if (!navigator.geolocation){
@@ -714,6 +867,7 @@ if ($('calPlanForm')){
     e.preventDefault();
     var dateStr = state.calSelectedDate;
     var scnId = $('calScenarioSelect').value;
+    var modeKey = $('calModeSelect') ? $('calModeSelect').value : 'transit';
     var arrive = $('calArriveInput').value;
     var origin = $('calOriginInput') ? $('calOriginInput').value.trim() : '';
     var dest = $('calDestInput').value.trim();
@@ -723,6 +877,7 @@ if ($('calPlanForm')){
 
     state.calendarPlans[dateStr] = {
       scenarioId: scnId,
+      modeKey: modeKey,
       arrive: arrive,
       origin: origin,
       originCoords: originCoords,
@@ -740,12 +895,13 @@ if ($('calPlanForm')){
     renderCalendarGrid();
     loadCalendarDateForm(dateStr);
     var scnObj = findScenarioById(scnId);
-    toast('已預約 ' + dateStr + ' 為「' + (scnObj ? scnObj.label : '指定') + '」情境，當天打開網頁會自動套用！');
+    toast('已預約 ' + dateStr + ' 為「' + (scnObj ? scnObj.label : '指定') + '」（' + getModeObj(modeKey).label + '），當天打開網頁會自動套用！');
   });
 }
 if ($('calApplyNowBtn')){
   $('calApplyNowBtn').addEventListener('click', function(){
     var scnId = $('calScenarioSelect').value;
+    var modeKey = $('calModeSelect') ? $('calModeSelect').value : 'transit';
     var arrive = $('calArriveInput').value;
     var origin = $('calOriginInput') ? $('calOriginInput').value.trim() : '';
     var dest = $('calDestInput').value.trim();
@@ -756,6 +912,7 @@ if ($('calApplyNowBtn')){
 
     state.calendarPlans[tempKey] = {
       scenarioId: scnId,
+      modeKey: modeKey,
       arrive: arrive,
       origin: origin,
       originCoords: originCoords,
@@ -2490,7 +2647,7 @@ $('readyBtn').addEventListener('click', function(){
   }
 });
 
-/* ---------- 智慧管家 ---------- */
+/* ---------- 智慧管家（全站常駐動態小精靈） ---------- */
 var RULES = [
   { keys:['面試'], reply:'面試最重要的是文件和儀容，我幫你把這幾項加進清單：',
     add:[['履歷影本兩份','面試官可能臨時要','自加'],['身分證件','報到核對身分','自加'],['作品集','展示你的專題成果','自加']] },
@@ -2500,7 +2657,7 @@ var RULES = [
     add:[['證件','身分證、健保卡','自加'],['充電器與行動電源','出門在外最怕沒電','自加'],['常備藥','暈車藥、止痛藥','自加']] },
   { keys:['遲到','來不及','趕'], reply:'別慌。依目前的規劃，最晚出門時間已經算好了；如果真的來不及，建議切換到「大眾交通工具」選擇捷運或高鐵方案，時間最穩定，也先傳訊息告知對方會晚到幾分鐘。', add:[] }
 ];
-var CHIPS = ['幫我新增 15:00 專題討論','我等一下要去面試','空氣品質如何？','今天會下雨嗎？','運動要帶什麼？','要遲到了怎麼辦？','今天穿什麼好？'];
+var CHIPS = ['幫我新增 15:00 專題討論','我等一下要去面試','空氣品質如何？','今天會下雨嗎？','運動要帶什麼？','今天穿什麼好？'];
 
 function addMsg(text, who, listItems){
   var d = document.createElement('div');
@@ -2535,7 +2692,7 @@ function askBot(q){
       var saved = saveStored();
       renderTimeline();
       addMsg('好，已經把 '+timeStr+'「'+escapeHtml(title)+'」排進「'+state.scn.label+'」情境的今日行程'+
-        (saved ? '，並存在此瀏覽器，重新整理後還在。' : '。不過此瀏覽器不允許本地儲存，重新整理後會還原。'), 'bot');
+        (saved ? '，並同步到「清單與行程」分頁。' : '。'), 'bot');
     }, 450);
     return;
   }
@@ -2552,7 +2709,7 @@ function askBot(q){
   if (/(下雨|雨傘|天氣)/.test(q)){
     setTimeout(function(){
       if (!state.weather){
-        addMsg('目前尚未取得中央氣象署預報資料，請確認 API Key 是否已設定，出門前包包裡先備一把折疊傘比較安心。', 'bot');
+        addMsg('目前尚未取得中央氣象署預報資料，出門前包包裡先備一把折疊傘比較安心。', 'bot');
         return;
       }
       var rainTip = (/雨|雷/.test(state.weather.wx) || state.weather.pop >= 40)
@@ -2579,7 +2736,7 @@ function askBot(q){
   }
   setTimeout(function(){
     if (!rule){
-      addMsg('我聽到了。你可以叫我排程（例如「幫我新增 15:00 專題討論」），或問我面試、運動、旅行要帶什麼、天氣和穿搭。', 'bot');
+      addMsg('我聽到了！你可以叫我排程（例如「幫我新增 15:00 專題討論」），或問我面試、運動、旅行要帶什麼、天氣和穿搭。', 'bot');
       return;
     }
     var added = [];
@@ -2625,8 +2782,9 @@ setInterval(function(){
   }
 }, 1000);
 
-/* ---------- init（自動檢查今日是否有行事曆預約） ---------- */
+/* ---------- init（自動檢查今日是否有行事曆預約 + 啟動常駐動態小管家） ---------- */
 initRouteMap();
+initDraggableButler();
 
 var todayStrInit = getTodayDateStr();
 var autoAppliedToday = false;
@@ -2649,7 +2807,7 @@ switchTab('today');
 
 if (autoAppliedToday){
   toast('已自動套用今日（' + todayStrInit + '）的行事曆預約設定！');
-  addMsg('早安！我已自動幫你套用今天（' + todayStrInit + '）在行事曆預約的「' + state.scn.label + '」情境、地點與行程！', 'bot');
+  addMsg('早安！我已自動幫你套用今天（' + todayStrInit + '）在行事曆預約的「' + state.scn.label + '」情境、交通工具、地點與行程！', 'bot');
 } else {
-  addMsg('早安！我是你的出門管家。你可以點選上方分頁查看天氣與空品、編輯出門清單，或到「行事曆預約」提前排好未來日期的行程與起終點！', 'bot');
+  addMsg('嗨！我是你的隨身小管家，你可以拖曳我移動到畫面任何角落，在任何分頁點我都能幫你排行程、加清單或查天氣空品！', 'bot');
 }

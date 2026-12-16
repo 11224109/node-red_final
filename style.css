@@ -32,7 +32,7 @@
   }
   button,input,select{font:inherit;color:inherit}
   button{cursor:pointer}
-  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 56px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
 
   /* ---------- top nav（分頁切換列） ---------- */
   nav{
@@ -48,12 +48,12 @@
   }
   .brand .mark{width:34px;height:34px;border-radius:11px;background:var(--teal);display:grid;place-items:center;color:#fff;flex:none}
   .brand small{display:block;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.14em}
-  .nav-links{margin-left:auto;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+  .nav-links{margin-left:auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
   .nav-links::-webkit-scrollbar{display:none}
   .nav-tab{
     border:1.5px solid transparent;background:transparent;
-    color:var(--muted);font-weight:700;font-size:13.5px;
-    padding:8px 13px;border-radius:999px;white-space:nowrap;min-height:40px;
+    color:var(--muted);font-weight:700;font-size:14px;
+    padding:8px 14px;border-radius:999px;white-space:nowrap;min-height:40px;
     display:inline-flex;align-items:center;transition:.15s;
   }
   .nav-tab:hover{background:var(--teal-soft);color:var(--teal-deep)}
@@ -66,7 +66,7 @@
     .brand small{display:none}.demo-badge{display:none}
     .nav-in{flex-wrap:wrap;row-gap:6px;padding-bottom:8px}
     .nav-links{order:3;width:100%;margin-left:0;overflow-x:auto;padding-bottom:2px}
-    .nav-tab{padding:7px 11px;font-size:13px}
+    .nav-tab{padding:7px 12px;font-size:13px}
   }
 
   /* ---------- 分頁容器切換動畫 ---------- */
@@ -158,8 +158,8 @@
   .cal-dot-today{width:10px;height:10px;border-radius:50%;background:var(--coral);display:inline-block}
   .cal-dot-plan{width:10px;height:10px;border-radius:50%;background:var(--teal);display:inline-block}
 
-  .sf-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  @media(max-width:540px){.sf-grid-2{grid-template-columns:minmax(0,1fr)}}
+  .sf-grid-3-cal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  @media(max-width:600px){.sf-grid-3-cal{grid-template-columns:minmax(0,1fr)}}
   .cal-events-box{
     background:var(--card2);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-top:6px;
   }
@@ -303,8 +303,8 @@
   }
   .del-scn-btn:hover{border-color:var(--coral);background:var(--coral-soft);color:var(--coral)}
 
-  /* main grid（清單 + 穿搭） */
-  .main-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr);gap:18px;align-items:start}
+  /* main grid（清單 + 今日行程合併雙欄） */
+  .main-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
   @media(max-width:900px){.main-grid{grid-template-columns:minmax(0,1fr)}}
   .panel{padding:24px;min-width:0}
   .progress-row{display:flex;align-items:center;gap:16px;margin-bottom:6px}
@@ -314,7 +314,7 @@
   .progress-row .pt b{font-size:17px}
   .progress-row .pt p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.55}
 
-  /* 出門清單（刪除按鍵放在物品最右邊，與今日行程一致） */
+  /* 出門清單（刪除按鍵放在物品最右邊） */
   .checklist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
   .checklist li{display:block}
   .item-card{
@@ -517,8 +517,6 @@
   .tb-seg.buffer{background:var(--amber-soft);color:#7a5c00}
 
   /* ---------- 今日行程甘特時段 + 空檔 + 即時時間紅線 ---------- */
-  .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
-  @media(max-width:900px){.duo{grid-template-columns:minmax(0,1fr)}}
   .timeline{list-style:none;margin:0;padding:0;position:relative}
   .timeline::before{content:"";position:absolute;left:63px;top:10px;bottom:10px;width:2px;background:var(--line)}
   .timeline li.tl-item{display:flex;gap:18px;padding:10px 0;position:relative}
@@ -561,17 +559,139 @@
     font-size:10.5px;font-weight:900;padding:1px 7px;border-radius:999px;
   }
 
-  .chat{display:grid;gap:12px;max-height:380px;overflow-y:auto;padding-right:4px}
-  .msg{max-width:88%;padding:13px 17px;border-radius:18px;line-height:1.7;font-size:15px}
-  .msg.bot{background:var(--card2);border:1px solid var(--line);border-bottom-left-radius:6px;justify-self:start}
-  .msg.me{background:var(--teal);color:#fff;border-bottom-right-radius:6px;justify-self:end}
-  .msg ul{margin:6px 0 2px;padding-left:20px}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 12px}
+  /* ---------- 全站常駐：可拖曳移動的動態小管家 ---------- */
+  .butler-widget{
+    position:fixed;
+    right:22px;
+    bottom:24px;
+    z-index:95;
+    user-select:none;
+    touch-action:none;
+  }
+  .butler-avatar{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:2px;
+    width:72px;
+    height:76px;
+    border-radius:24px;
+    border:2.5px solid #ffffff;
+    background:linear-gradient(145deg, var(--teal), var(--teal-deep));
+    color:#ffffff;
+    box-shadow:0 12px 28px rgba(13,122,102,.38);
+    cursor:grab;
+    animation:butlerFloat 3.2s ease-in-out infinite;
+    transition:transform .16s, box-shadow .16s;
+  }
+  .butler-avatar:hover{
+    transform:scale(1.06);
+    box-shadow:0 16px 34px rgba(13,122,102,.48);
+  }
+  .butler-widget.dragging .butler-avatar{
+    cursor:grabbing;
+    animation:none;
+    transform:scale(1.08);
+  }
+  .butler-pulse{
+    position:absolute;
+    inset:-5px;
+    border-radius:28px;
+    border:2px solid var(--teal);
+    opacity:0;
+    pointer-events:none;
+    animation:butlerPulse 2.8s ease-out infinite;
+  }
+  .butler-svg{display:block;pointer-events:none}
+  .butler-eyes{
+    transform-origin:32px 29px;
+    animation:butlerBlink 4.2s infinite;
+  }
+  .butler-antenna-dot{
+    animation:butlerGlow 1.8s ease-in-out infinite alternate;
+  }
+  .butler-label{
+    font-size:11px;
+    font-weight:900;
+    letter-spacing:.03em;
+    line-height:1;
+    pointer-events:none;
+  }
+
+  @keyframes butlerFloat{
+    0%,100%{transform:translateY(0)}
+    50%{transform:translateY(-6px)}
+  }
+  @keyframes butlerBlink{
+    0%,92%,100%{transform:scaleY(1)}
+    95%{transform:scaleY(0.1)}
+  }
+  @keyframes butlerGlow{
+    from{opacity:.65}
+    to{opacity:1}
+  }
+  @keyframes butlerPulse{
+    0%{transform:scale(.95);opacity:.65}
+    100%{transform:scale(1.22);opacity:0}
+  }
+
+  /* 動態小管家對話浮動視窗 */
+  .butler-drawer{
+    position:fixed;
+    right:22px;
+    bottom:110px;
+    width:min(92vw, 390px);
+    max-height:min(76vh, 520px);
+    display:flex;
+    flex-direction:column;
+    padding:16px;
+    border:2px solid var(--teal);
+    box-shadow:0 18px 44px rgba(0,0,0,.28);
+    z-index:96;
+    touch-action:auto;
+    user-select:text;
+    animation:tabFadeIn .2s ease;
+  }
+  .butler-drawer[hidden]{display:none !important}
+  .butler-drawer-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding-bottom:10px;
+    margin-bottom:10px;
+    border-bottom:1px solid var(--line);
+  }
+  .bd-title b{display:block;font-size:15.5px;color:var(--teal-deep)}
+  .bd-title span{display:block;font-size:11.5px;color:var(--muted)}
+  .butler-close-btn{
+    width:32px;height:32px;border-radius:50%;
+    border:1.5px solid var(--line);background:var(--card2);
+    font-weight:900;font-size:14px;color:var(--muted);
+    display:grid;place-items:center;flex:none;
+  }
+  .butler-close-btn:hover{border-color:var(--coral);color:var(--coral);background:var(--coral-soft)}
+
+  .chat{display:grid;gap:10px;max-height:240px;overflow-y:auto;padding-right:4px}
+  .msg{max-width:88%;padding:10px 14px;border-radius:16px;line-height:1.6;font-size:14px}
+  .msg.bot{background:var(--card2);border:1px solid var(--line);border-bottom-left-radius:5px;justify-self:start}
+  .msg.me{background:var(--teal);color:#fff;border-bottom-right-radius:5px;justify-self:end}
+  .msg ul{margin:6px 0 2px;padding-left:18px}
+  .butler-chips{
+    display:flex;gap:6px;overflow-x:auto;padding:10px 0 8px;
+    scrollbar-width:none;flex:none;
+  }
+  .butler-chips::-webkit-scrollbar{display:none}
   .chip{
     border:1.5px solid var(--line);background:var(--card);border-radius:999px;
-    padding:9px 16px;min-height:42px;font-weight:700;font-size:14px;
+    padding:6px 12px;font-weight:700;font-size:12.5px;white-space:nowrap;flex:none;
   }
   .chip:hover{border-color:var(--teal);color:var(--teal-deep);background:var(--teal-soft)}
+  .butler-form{margin-top:4px;gap:8px}
+  .butler-form input{min-height:42px;font-size:14px;padding:0 12px}
+  .butler-form .btn{min-height:42px;padding:0 16px;font-size:14px}
 
   /* schedule editor */
   .tl-head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -612,12 +732,12 @@
   footer{margin-top:48px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.8}
   .toast{
     position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    transform:translate(-50%,90px);z-index:80;max-width:min(92vw,480px);
+    transform:translate(-50%,90px);z-index:110;max-width:min(92vw,480px);
     background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;line-height:1.6;
     padding:15px 22px;border-radius:16px;box-shadow:var(--shadow);transition:transform .3s;text-align:center;
   }
   .toast.show{transform:translate(-50%,0)}
   @media (prefers-reduced-motion: reduce){
     html{scroll-behavior:auto}
-    *{transition:none!important}
+    *{transition:none!important;animation:none!important}
   }
