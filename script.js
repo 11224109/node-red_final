@@ -54,6 +54,7 @@ var ICONS = {
   check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 };
 
+/* 情境預設行程不再加多餘備註，交通時段由系統即時依交通工具與車程時間動態同步 */
 var DEFAULT_SCENARIOS = [
   { id:'school', label:'上學', icon:'book', desc:'筆電、課本、學生證一次帶齊',
     dest:'學校教室', arrive:'09:00', travel:38, modeKey:'transit', transitSubId:'mrt', mode:'大眾交通工具',
@@ -69,10 +70,10 @@ var DEFAULT_SCENARIOS = [
       ['sun','出門前擦防曬','步行到車站約 8 分鐘，出門前先擦好。']
     ],
     timeline:[
-      ['08:12','08:50','出發通勤','大眾交通工具，約 38 分鐘'],
-      ['09:00','12:00','上午課程','專題討論，記得帶筆電'],
-      ['12:10','13:10','午餐時間','與同學約在學餐'],
-      ['17:30','18:10','放學回家','搭大眾交通工具回家']
+      { time:'08:12', endTime:'08:50', title:'出發通勤', note:'', autoRole:'outbound' },
+      { time:'09:00', endTime:'12:00', title:'上午課程', note:'' },
+      { time:'12:10', endTime:'13:10', title:'午餐時間', note:'' },
+      { time:'17:30', endTime:'18:08', title:'放學回家', note:'', autoRole:'inbound' }
     ]
   },
   { id:'work', label:'上班', icon:'briefcase', desc:'識別證、筆電、會議資料',
@@ -89,10 +90,10 @@ var DEFAULT_SCENARIOS = [
       ['bell','提早 5 分鐘到會議室','先測試投影設備，避免簡報出狀況。']
     ],
     timeline:[
-      ['08:55','09:20','開車出發','開車約 25 分鐘，路況順暢'],
-      ['09:30','10:00','抵達公司','先整理週會資料'],
-      ['10:00','11:30','部門週會','報告專題進度'],
-      ['18:00','18:30','下班回家','開車回家，注意路況']
+      { time:'08:55', endTime:'09:20', title:'出發前往公司', note:'', autoRole:'outbound' },
+      { time:'09:30', endTime:'10:00', title:'抵達公司', note:'' },
+      { time:'10:00', endTime:'11:30', title:'部門週會', note:'' },
+      { time:'18:00', endTime:'18:25', title:'下班回家', note:'', autoRole:'inbound' }
     ]
   },
   { id:'sport', label:'運動', icon:'dumbbell', desc:'水壺、毛巾、換洗衣物',
@@ -109,10 +110,10 @@ var DEFAULT_SCENARIOS = [
       ['bell','運動前先熱身 10 分鐘','避免拉傷，結束後記得收操。']
     ],
     timeline:[
-      ['08:02','08:20','騎車出發','騎機車約 18 分鐘'],
-      ['08:30','09:30','開始運動','河濱公園慢跑與伸展'],
-      ['09:45','10:15','補充水分','附近便利商店買電解質飲料'],
-      ['10:30','10:50','騎車回家','回家休息、補充水分']
+      { time:'08:02', endTime:'08:20', title:'出發前往運動', note:'', autoRole:'outbound' },
+      { time:'08:30', endTime:'09:30', title:'開始運動', note:'' },
+      { time:'09:45', endTime:'10:15', title:'補充水分', note:'' },
+      { time:'10:30', endTime:'10:48', title:'運動結束回家', note:'', autoRole:'inbound' }
     ]
   },
   { id:'date', label:'約會', icon:'heart', desc:'穿搭、訂位、提早出門',
@@ -129,10 +130,10 @@ var DEFAULT_SCENARIOS = [
       ['bell','提早 10 分鐘抵達','先到先等，印象加分。']
     ],
     timeline:[
-      ['11:12','11:50','出發前往約會','大眾交通工具，約 38 分鐘'],
-      ['12:00','13:45','午餐約會','信義區餐廳，已訂位'],
-      ['14:30','16:40','看電影','室內行程，慢慢逛'],
-      ['17:00','17:40','搭車回家','結束美好的一天']
+      { time:'11:12', endTime:'11:50', title:'出發前往約會', note:'', autoRole:'outbound' },
+      { time:'12:00', endTime:'13:45', title:'午餐約會', note:'' },
+      { time:'14:30', endTime:'16:40', title:'看電影', note:'' },
+      { time:'17:00', endTime:'17:38', title:'結束返程回家', note:'', autoRole:'inbound' }
     ]
   },
   { id:'travel', label:'旅行', icon:'suitcase', desc:'證件、行李、充電器全檢',
@@ -149,10 +150,10 @@ var DEFAULT_SCENARIOS = [
       ['bell','出門前檢查瓦斯與插座','旅行兩天，安全檢查不能省。']
     ],
     timeline:[
-      ['09:25','10:10','出發前往車站','大眾交通工具約 45 分鐘'],
-      ['10:20','10:35','抵達車站','先買早餐再進月台'],
-      ['10:40','13:05','搭乘火車','自強號，座位 7 車 12 號'],
-      ['13:15','13:45','飯店放行李','辦理入住手續']
+      { time:'09:25', endTime:'10:10', title:'出發前往車站', note:'', autoRole:'outbound' },
+      { time:'10:20', endTime:'10:35', title:'抵達車站', note:'' },
+      { time:'10:40', endTime:'13:05', title:'搭乘火車', note:'' },
+      { time:'13:15', endTime:'13:45', title:'飯店放行李', note:'' }
     ]
   },
   { id:'medical', label:'看醫生', icon:'cross', desc:'健保卡、藥單、病歷資料',
@@ -169,10 +170,10 @@ var DEFAULT_SCENARIOS = [
       ['bell','提早 10 分鐘報到','熱門時段人多，早到早看。']
     ],
     timeline:[
-      ['08:32','08:50','騎車出發','騎機車約 18 分鐘'],
-      ['09:00','09:40','診所報到看診','記得帶健保卡'],
-      ['09:40','09:55','隔壁藥局領藥','確認用藥時間'],
-      ['10:15','10:35','回家休息','多喝水、按時吃藥']
+      { time:'08:32', endTime:'08:50', title:'出發前往診所', note:'', autoRole:'outbound' },
+      { time:'09:00', endTime:'09:40', title:'診所報到看診', note:'' },
+      { time:'09:40', endTime:'09:55', title:'隔壁藥局領藥', note:'' },
+      { time:'10:15', endTime:'10:33', title:'看診結束回家', note:'', autoRole:'inbound' }
     ]
   },
   { id:'shopping', label:'購物採買', icon:'cart', desc:'購物清單、環保袋、會員卡',
@@ -189,10 +190,10 @@ var DEFAULT_SCENARIOS = [
       ['bell','先買常溫、最後買冷凍','冷凍食品不會退冰。']
     ],
     timeline:[
-      ['09:25','09:50','開車出發','開車約 25 分鐘'],
-      ['10:00','11:15','賣場採買','避開中午人潮'],
-      ['11:15','11:45','結帳開車回家','冷凍食品最後拿'],
-      ['12:00','12:20','到家整理','先冰冷藏冷凍品']
+      { time:'09:25', endTime:'09:50', title:'出發前往賣場', note:'', autoRole:'outbound' },
+      { time:'10:00', endTime:'11:15', title:'賣場採買', note:'' },
+      { time:'11:15', endTime:'11:40', title:'結帳返程回家', note:'', autoRole:'inbound' },
+      { time:'12:00', endTime:'12:20', title:'到家整理', note:'' }
     ]
   },
   { id:'dinner', label:'朋友聚餐', icon:'coffee', desc:'訂位、禮物、回程交通',
@@ -209,10 +210,10 @@ var DEFAULT_SCENARIOS = [
       ['bell','搭大眾運輸不要開車','聚餐可能小酌，安全第一。']
     ],
     timeline:[
-      ['17:42','18:20','出發前往聚餐','大眾交通工具，約 38 分鐘'],
-      ['18:30','20:45','朋友聚餐','中山站餐酒館，已訂位'],
-      ['21:00','22:15','散步續攤','附近散步續攤'],
-      ['22:30','23:10','搭車回家','末班車前都來得及']
+      { time:'17:42', endTime:'18:20', title:'出發前往聚餐', note:'', autoRole:'outbound' },
+      { time:'18:30', endTime:'20:45', title:'朋友聚餐', note:'' },
+      { time:'21:00', endTime:'22:15', title:'散步續攤', note:'' },
+      { time:'22:30', endTime:'23:08', title:'結束返程回家', note:'', autoRole:'inbound' }
     ]
   }
 ];
@@ -254,16 +255,27 @@ var DEFAULT_SAVED_PLACES = [
   { id:'p-taichung',   name:'🚉 台中車站', label:'台中車站', lat:24.1368, lon:120.6850 }
 ];
 
-var STORAGE_KEY = 'goout-assistant.schedule.v6';
+var STORAGE_KEY = 'goout-assistant.schedule.v7';
 
 function seedSchedule(scn){
   return (scn.timeline || []).map(function(t, idx){
+    if (Array.isArray(t)){
+      return {
+        id:'seed-' + scn.id + '-' + idx,
+        time:t[0],
+        endTime:t[1] || '',
+        title:t[2],
+        note:'',
+        autoRole: idx === 0 ? 'outbound' : ''
+      };
+    }
     return {
       id:'seed-' + scn.id + '-' + idx,
-      time:t[0],
-      endTime:t[1] || '',
-      title:t[2],
-      note:t[3] || ''
+      time:t.time,
+      endTime:t.endTime || '',
+      title:t.title,
+      note:t.note || '',
+      autoRole:t.autoRole || ''
     };
   });
 }
@@ -274,9 +286,7 @@ function seedAllSchedules(scnList){
 }
 function loadStored(){
   try {
-    var raw = window.localStorage.getItem(STORAGE_KEY) ||
-              window.localStorage.getItem('goout-assistant.schedule.v5') ||
-              window.localStorage.getItem('goout-assistant.schedule.v4');
+    var raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     var data = JSON.parse(raw);
     if (!data || typeof data !== 'object') return null;
@@ -299,7 +309,8 @@ function loadStored(){
               time: e.time,
               endTime: (typeof e.endTime === 'string' && /^\d{1,2}:\d{2}$/.test(e.endTime)) ? e.endTime : '',
               title: e.title,
-              note: typeof e.note === 'string' ? e.note : ''
+              note: typeof e.note === 'string' ? e.note : '',
+              autoRole: typeof e.autoRole === 'string' ? e.autoRole : ''
             };
           });
         }
@@ -427,7 +438,45 @@ function toast(msg){
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
 
-/* ---------- 分頁式畫面切換（清單與行程已合併） ---------- */
+/* ---------- 同步更新今日行程中的交通方式與時間 ---------- */
+function getEffectiveModeLabel(){
+  var mObj = getModeObj(state.selectedModeKey);
+  if (state.selectedModeKey === 'transit'){
+    var subName = getSelectedTransitOption().label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, '');
+    return '大眾交通工具（' + subName + '）';
+  }
+  return mObj.label;
+}
+
+function syncCommuteTimelineEntries(departMins, travelMins, bufferMins, modeLabel, destName){
+  var list = currentSchedule();
+  if (!Array.isArray(list) || !list.length) return;
+  var changed = false;
+
+  for (var i = 0; i < list.length; i++){
+    var item = list[i];
+    if (item.autoRole === 'outbound'){
+      item.time = fmtPad(departMins);
+      item.endTime = fmtPad(departMins + travelMins);
+      item.note = modeLabel + '，車程約 ' + formatDuration(travelMins) +
+        (bufferMins > 0 ? ('（含緩衝 ' + formatDuration(bufferMins) + '）') : '') +
+        (destName ? (' · 前往' + destName) : '');
+      changed = true;
+    } else if (item.autoRole === 'inbound'){
+      var startM = parseTime(item.time);
+      item.endTime = fmtPad(startM + travelMins);
+      item.note = modeLabel + '，車程約 ' + formatDuration(travelMins);
+      changed = true;
+    }
+  }
+
+  if (changed){
+    sortSchedule(list);
+    renderTimeline();
+  }
+}
+
+/* ---------- 分頁式畫面切換 ---------- */
 function switchTab(tabName){
   var validTabs = ['today','air','checklist','scenarios','planner','calendar'];
   if (validTabs.indexOf(tabName) < 0) tabName = 'today';
@@ -602,7 +651,7 @@ function initDraggableButler(){
   });
 }
 
-/* ---------- 行事曆提前預約功能（含選擇交通工具、出發地 GPS 定位與目的地） ---------- */
+/* ---------- 行事曆提前預約功能 ---------- */
 function applyCalendarPlanForDate(dateStr, isAutoOnLoad){
   var plan = state.calendarPlans[dateStr];
   if (!plan) return false;
@@ -647,7 +696,8 @@ function applyCalendarPlanForDate(dateStr, isAutoOnLoad){
           time: ev.time,
           endTime: '',
           title: ev.title,
-          note: '行事曆提前預約'
+          note: '',
+          autoRole: ''
         });
       }
     });
@@ -1719,8 +1769,8 @@ if ($('newScenarioForm')){
         ['bell','出門前再檢查一次清單','確認物品都帶齊再關門。']
       ],
       timeline: [
-        ['09:20','09:50','出發前往' + label,'預留充裕交通時間'],
-        ['10:00','12:00',label,'進行預定活動']
+        { time:'09:20', endTime:'09:50', title:'出發前往' + label, note:'', autoRole:'outbound' },
+        { time:'10:00', endTime:'12:00', title:label, note:'' }
       ]
     };
 
@@ -2004,12 +2054,13 @@ $('scheduleForm').addEventListener('submit', function(e){
         list[i].endTime = endTime;
         list[i].title = title;
         list[i].note = note;
+        list[i].autoRole = '';
       }
     }
   } else {
     list.push({
       id:'entry-' + Date.now() + '-' + Math.floor(Math.random()*100000),
-      time:time, endTime:endTime, title:title, note:note
+      time:time, endTime:endTime, title:title, note:note, autoRole:''
     });
   }
   sortSchedule(list);
@@ -2400,6 +2451,7 @@ function renderModeGrid(){
       renderModeGrid();
       renderTransitOptions();
       updateCalc();
+      saveStored();
     });
   }
 }
@@ -2440,6 +2492,7 @@ function renderTransitOptions(){
       renderTransitOptions();
       renderModeGrid();
       updateCalc();
+      saveStored();
     });
   }
 }
@@ -2510,6 +2563,7 @@ function computeRouteFromCoords(p1, p2){
     renderTransitOptions();
     renderModeGrid();
     updateCalc();
+    saveStored();
   });
 }
 
@@ -2577,10 +2631,7 @@ if ($('originGpsBtn')){
 
 function updateCalc(){
   var arrive = parseTime($('arriveInput').value || state.scn.arrive);
-  var mObj = getModeObj(state.selectedModeKey);
-  var effectiveLabel = state.selectedModeKey === 'transit'
-    ? ('大眾交通工具（' + getSelectedTransitOption().label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, '') + '）')
-    : mObj.label;
+  var effectiveLabel = getEffectiveModeLabel();
   var travel = calcTravelMinsForMode(state.selectedModeKey);
   var buffer = +$('bufferRange').value;
   var destName = ($('destInput') && $('destInput').value.trim()) ? $('destInput').value.trim() : state.scn.dest;
@@ -2619,9 +2670,11 @@ function updateCalc(){
     '約 ' + formatDuration(travel) + '。空氣' + aqiLevel(state.airAqi).label +
     '（' + aqTag + state.airAqi + '），' + airShortText() +
     '。出發前記得再確認一次清單。');
+
+  syncCommuteTimelineEntries(depart, travel, buffer, effectiveLabel, destName);
 }
-$('arriveInput').addEventListener('input', updateCalc);
-$('bufferRange').addEventListener('input', updateCalc);
+$('arriveInput').addEventListener('input', function(){ updateCalc(); saveStored(); });
+$('bufferRange').addEventListener('input', function(){ updateCalc(); saveStored(); });
 
 /* ---------- 自加項目 / 出門確認 ---------- */
 $('addForm').addEventListener('submit', function(e){
@@ -2686,7 +2739,7 @@ function askBot(q){
       var list = currentSchedule();
       list.push({
         id:'entry-' + Date.now() + '-' + Math.floor(Math.random()*100000),
-        time:timeStr, endTime:'', title:title, note:'由智慧管家加入'
+        time:timeStr, endTime:'', title:title, note:'', autoRole:''
       });
       sortSchedule(list);
       var saved = saveStored();
