@@ -54,7 +54,6 @@ var ICONS = {
   check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 };
 
-/* 情境預設行程不再加多餘備註，交通時段由系統即時依交通工具與車程時間動態同步 */
 var DEFAULT_SCENARIOS = [
   { id:'school', label:'上學', icon:'book', desc:'筆電、課本、學生證一次帶齊',
     dest:'學校教室', arrive:'09:00', travel:38, modeKey:'transit', transitSubId:'mrt', mode:'大眾交通工具',
@@ -2700,7 +2699,7 @@ $('readyBtn').addEventListener('click', function(){
   }
 });
 
-/* ---------- 智慧管家（全站常駐動態小精靈） ---------- */
+/* ---------- 智慧管家（全站常駐動態小精靈：支援排程 + 加入/移除清單 + 查詢） ---------- */
 var RULES = [
   { keys:['面試'], reply:'面試最重要的是文件和儀容，我幫你把這幾項加進清單：',
     add:[['履歷影本兩份','面試官可能臨時要','自加'],['身分證件','報到核對身分','自加'],['作品集','展示你的專題成果','自加']] },
@@ -2710,7 +2709,7 @@ var RULES = [
     add:[['證件','身分證、健保卡','自加'],['充電器與行動電源','出門在外最怕沒電','自加'],['常備藥','暈車藥、止痛藥','自加']] },
   { keys:['遲到','來不及','趕'], reply:'別慌。依目前的規劃，最晚出門時間已經算好了；如果真的來不及，建議切換到「大眾交通工具」選擇捷運或高鐵方案，時間最穩定，也先傳訊息告知對方會晚到幾分鐘。', add:[] }
 ];
-var CHIPS = ['幫我新增 15:00 專題討論','我等一下要去面試','空氣品質如何？','今天會下雨嗎？','運動要帶什麼？','今天穿什麼好？'];
+var CHIPS = ['幫我把行動電源加到清單','幫我新增 15:00 專題討論','我等一下要去面試','空氣品質如何？','今天會下雨嗎？','今天穿什麼好？'];
 
 function addMsg(text, who, listItems){
   var d = document.createElement('div');
@@ -2727,8 +2726,109 @@ function addMsg(text, who, listItems){
   $('chatEl').scrollTop = $('chatEl').scrollHeight;
 }
 
+function parseChecklistItemsFromChat(q){
+  var raw = '';
+  // 形式 1：把 A、B 加入/加到/放進 清單
+  var m1 = q.match(/(?:幫我|請)?(?:把|將)\s*(.+?)\s*(?:加入|加到|加進|放進|放到|新增到|新增至)(?:出門)?清單/);
+  if (m1){
+    raw = m1[1];
+  } else {
+    // 形式 2：清單加入/新增 A、B
+    var m2 = q.match(/(?:出門)?清單(?:裡|中)?(?:幫我|請)?(?:加入|新增|加上|加|放進)\s*[：:]?\s*(.+)/);
+    if (m2){
+      raw = m2[1];
+    } else {
+      // 形式 3：加入清單 A / 新增物品 A / 記得帶 A
+      var m3 = q.match(/(?:幫我|請)?(?:加入(?:出門)?清單|加進(?:出門)?清單|加到(?:出門)?清單|新增(?:出門)?(?:物品|項目)|記得帶|要帶)\s*[：:]?\s*(.+)/);
+      if (m3) raw = m3[1];
+    }
+  }
+  if (!raw) return [];
+  raw = raw.replace(/[。！!？?]+$/g, '').replace(/(?:到|進|在)(?:出門)?清單(?:裡|中)?$/g, '').trim();
+  return raw.split(/[、,，\n]+|\s+(?:和|跟|以及|還有)\s+|(?<=[\u4e00-\u9fa5A-Za-z0-9])(?:和|跟|以及|還有)(?=[\u4e00-\u9fa5A-Za-z0-9])/)
+    .map(function(s){ return s.trim(); })
+    .filter(function(s){ return s && !/^(嗎|呢|吧|啊|喔|哦|清單|出門清單)$/.test(s); });
+}
+
+function parseRemoveItemFromChat(q){
+  var raw = '';
+  var m1 = q.match(/(?:幫我|請)?(?:從(?:出門)?清單(?:裡|中)?)?(?:刪除|移除|拿掉|取消)\s*(?:清單(?:裡的|中的)?)?\s*(.+)/);
+  if (m1) raw = m1[1];
+  var m2 = q.match(/(?:幫我|請)?(?:把|將)\s*(.+?)\s*(?:從(?:出門)?清單(?:裡|中)?)?(?:刪除|移除|拿掉)/);
+  if (m2) raw = m2[1];
+  if (!raw) return [];
+  raw = raw.replace(/[。！!？?]+$/g, '').replace(/從(?:出門)?清單(?:裡|中)?$/g, '').trim();
+  return raw.split(/[、,，\n]+/).map(function(s){ return s.trim(); }).filter(Boolean);
+}
+
 function askBot(q){
   addMsg(escapeHtml(q), 'me');
+
+  // 1. 詢問是否能加入清單（教學引導）
+  if (/(沒辦法|不能|可以|怎麼|如何).*(加入|加|新增).*(清單|物品)/.test(q) && !/(把|將|：|:)/.test(q)){
+    setTimeout(function(){
+      addMsg('當然可以！你只要直接跟我說：<br><b>「幫我把行動電源加到清單」</b> 或 <b>「清單加入 護照、充電線」</b>，我就會立刻幫你放進「' + escapeHtml(state.scn.label) + '」情境的出門清單裡！', 'bot');
+    }, 400);
+    return;
+  }
+
+  // 2. 從清單刪除物品
+  if (/(刪除|移除|拿掉)/.test(q) && /(清單|物品|項目)/.test(q)){
+    var toRemove = parseRemoveItemFromChat(q);
+    if (toRemove.length > 0){
+      setTimeout(function(){
+        var removedNames = [];
+        state.items = state.items.filter(function(it){
+          var hit = toRemove.some(function(target){ return it.name === target || it.name.indexOf(target) >= 0; });
+          if (hit) removedNames.push(it.name);
+          return !hit;
+        });
+        if (removedNames.length){
+          saveStored();
+          renderChecklist();
+          toast('已從清單移除：' + removedNames.join('、'));
+          addMsg('沒問題，已經從「' + escapeHtml(state.scn.label) + '」出門清單移除：', 'bot', removedNames);
+        } else {
+          addMsg('我在目前的出門清單裡沒找到「' + escapeHtml(toRemove.join('、')) + '」喔！', 'bot');
+        }
+      }, 400);
+      return;
+    }
+  }
+
+  // 3. 加入物品到出門清單（優先於排程判斷，避免「新增 行動電源 到清單」誤判）
+  var isChecklistAddIntent = /(清單|記得帶|要帶)/.test(q) && /(加|放|新增|帶)/.test(q) && !/(\d{1,2})[:：](\d{2})/.test(q);
+  if (isChecklistAddIntent){
+    var parsedList = parseChecklistItemsFromChat(q);
+    if (parsedList.length > 0){
+      setTimeout(function(){
+        var added = [];
+        var existed = [];
+        parsedList.forEach(function(itemName){
+          var dup = state.items.some(function(it){ return it.name === itemName; });
+          if (dup){
+            existed.push(itemName);
+          } else {
+            state.items.push({ name:itemName, why:'小管家幫忙加入', src:'自加', done:false });
+            added.push(itemName);
+          }
+        });
+        if (added.length){
+          saveStored();
+          renderChecklist();
+          toast('已加入出門清單：' + added.join('、'));
+          var msg = '好，已經幫你把以下物品加入「' + escapeHtml(state.scn.label) + '」情境的出門清單：';
+          if (existed.length) msg += '<br><small>（' + escapeHtml(existed.join('、')) + ' 原本就在清單裡了）</small>';
+          addMsg(msg, 'bot', added);
+        } else {
+          addMsg('「' + escapeHtml(existed.join('、')) + '」已經在你的出門清單裡囉！', 'bot');
+        }
+      }, 400);
+      return;
+    }
+  }
+
+  // 4. 新增今日行程排程
   var timeMatch = q.match(/(\d{1,2})[:：](\d{2})/);
   if (timeMatch && /(新增|加入|排|提醒)/.test(q)){
     var hh = Math.min(23, +timeMatch[1]), mm = Math.min(59, +timeMatch[2]);
@@ -2749,6 +2849,8 @@ function askBot(q){
     }, 450);
     return;
   }
+
+  // 5. 空氣品質查詢
   if (/(空氣|AQI|空品|口罩)/i.test(q)){
     setTimeout(function(){
       var level = aqiLevel(state.airAqi);
@@ -2759,6 +2861,8 @@ function askBot(q){
     }, 450);
     return;
   }
+
+  // 6. 天氣與降雨查詢
   if (/(下雨|雨傘|天氣)/.test(q)){
     setTimeout(function(){
       if (!state.weather){
@@ -2772,6 +2876,8 @@ function askBot(q){
     }, 450);
     return;
   }
+
+  // 7. 穿搭建議查詢
   if (/(穿|衣服|穿搭)/.test(q)){
     setTimeout(function(){
       var first = state.scn.outfit[0];
@@ -2780,6 +2886,8 @@ function askBot(q){
     }, 450);
     return;
   }
+
+  // 8. 關鍵字情境推薦清單
   var rule = null;
   for (var i=0;i<RULES.length;i++){
     for (var j=0;j<RULES[i].keys.length;j++){
@@ -2789,7 +2897,7 @@ function askBot(q){
   }
   setTimeout(function(){
     if (!rule){
-      addMsg('我聽到了！你可以叫我排程（例如「幫我新增 15:00 專題討論」），或問我面試、運動、旅行要帶什麼、天氣和穿搭。', 'bot');
+      addMsg('我聽到了！你可以叫我：<br>• <b>加清單</b>：「幫我把行動電源加到清單」<br>• <b>排行程</b>：「幫我新增 15:00 專題討論」<br>• <b>問建議</b>：面試／運動要帶什麼、今天會下雨嗎、穿什麼好。', 'bot');
       return;
     }
     var added = [];
@@ -2862,5 +2970,5 @@ if (autoAppliedToday){
   toast('已自動套用今日（' + todayStrInit + '）的行事曆預約設定！');
   addMsg('早安！我已自動幫你套用今天（' + todayStrInit + '）在行事曆預約的「' + state.scn.label + '」情境、交通工具、地點與行程！', 'bot');
 } else {
-  addMsg('嗨！我是你的隨身小管家，你可以拖曳我移動到畫面任何角落，在任何分頁點我都能幫你排行程、加清單或查天氣空品！', 'bot');
+  addMsg('嗨！我是你的隨身小管家，你可以拖曳我移動到畫面任何角落，在任何分頁點我都能幫你加清單、排行程或查天氣空品！', 'bot');
 }
