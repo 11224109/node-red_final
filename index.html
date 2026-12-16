@@ -24,12 +24,12 @@
     </button>
     <div class="nav-links" role="tablist" aria-label="功能分頁切換">
       <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-tab="today">今日總覽</button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="calendar">行事曆預約</button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="air">天氣與空品</button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="scenarios">情境中心</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="air">天氣與空氣</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="checklist">出門清單</button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="planner">出發規劃</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="assistant">行程與管家</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="scenarios">情境中心</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="planner">出發規劃</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="calendar">行事曆預約</button>
     </div>
     <span class="demo-badge">資料存在此瀏覽器</span>
   </div>
@@ -37,7 +37,7 @@
 
 <div class="wrap">
 
-  <!-- ===== 分頁 1：今日總覽（預設主畫面） ===== -->
+  <!-- ===== 分頁 1：今日總覽（已移除下方四格快速跳轉按鈕） ===== -->
   <div class="tab-view active" id="view-today" role="tabpanel">
     <div class="hero" id="today">
       <div class="card hero-main">
@@ -50,26 +50,6 @@
           <div class="stat"><div class="k">抵達時間</div><div class="v" id="statArrive">—</div></div>
           <div class="stat hot"><div class="k">最晚出門</div><div class="v" id="statDepart">—</div></div>
           <div class="stat"><div class="k">清單進度</div><div class="v"><span id="statDone">0</span><small id="statTotal"> / 0 項</small></div></div>
-        </div>
-
-        <!-- 今日總覽快速跳轉卡片 -->
-        <div class="quick-nav-grid" aria-label="快速前往功能分頁">
-          <button type="button" class="qnav-card" data-tab="calendar">
-            <b>📅 行事曆提前預約</b>
-            <span>預先排好未來日期的情境與行程，當天自動套用</span>
-          </button>
-          <button type="button" class="qnav-card" data-tab="air">
-            <b>🌤️ 天氣與空品趨勢</b>
-            <span>查看每小時氣溫折線、降雨機率與 AQI 變化</span>
-          </button>
-          <button type="button" class="qnav-card" data-tab="scenarios">
-            <b>🎯 切換與新增情境</b>
-            <span>選擇現有情境或建立專屬出門情境</span>
-          </button>
-          <button type="button" class="qnav-card" data-tab="checklist">
-            <b>✅ 檢查與編輯清單</b>
-            <span>逐項勾選、新增或刪除隨身物品</span>
-          </button>
         </div>
       </div>
 
@@ -99,81 +79,7 @@
     </div>
   </div>
 
-  <!-- ===== 分頁 2：行事曆提前預約（到當天自動切換情境與行程） ===== -->
-  <div class="tab-view" id="view-calendar" role="tabpanel" hidden>
-    <div class="sec-head">
-      <div>
-        <h2>行事曆提前預約</h2>
-        <p>點選行事曆上的未來日期，提前設定好當天的出門情境、目的地與行程；到了那一天打開網頁就會自動套用，不用每天重新設定。</p>
-      </div>
-      <button type="button" class="btn ghost" id="calJumpTodayBtn">回到今天</button>
-    </div>
-
-    <div class="cal-split">
-      <!-- 左側：互動月曆 -->
-      <div class="card panel">
-        <div class="cal-nav-head">
-          <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" aria-label="上個月">◀ 上個月</button>
-          <b id="calMonthTitle">2026 年 12 月</b>
-          <button type="button" class="cal-nav-btn" id="calNextMonthBtn" aria-label="下個月">下個月 ▶</button>
-        </div>
-        <div class="cal-weekdays" aria-hidden="true">
-          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
-        </div>
-        <div class="cal-grid" id="calDaysGrid" role="grid" aria-label="選擇預約日期"></div>
-        <div class="cal-legend">
-          <span><i class="cal-dot-today"></i> 今天</span>
-          <span><i class="cal-dot-plan"></i> 已提前預約情境／行程</span>
-        </div>
-      </div>
-
-      <!-- 右側：該日期的預約設定卡片 -->
-      <div class="card panel">
-        <div class="card-head">
-          <h2 id="calSelectedDateTitle">2026-12-16 預約設定</h2>
-          <span class="tag" id="calDateBadge">今天</span>
-        </div>
-
-        <form id="calPlanForm">
-          <div class="sf-grid-2">
-            <div class="sf-field">
-              <label for="calScenarioSelect">當天套用情境</label>
-              <select id="calScenarioSelect"></select>
-            </div>
-            <div class="sf-field">
-              <label for="calArriveInput">預設抵達時間（選填）</label>
-              <input type="time" id="calArriveInput">
-            </div>
-          </div>
-          <div class="sf-field">
-            <label for="calDestInput">預設目的地（選填，留白則依情境預設）</label>
-            <input type="text" id="calDestInput" placeholder="例如：高鐵嘉義站、美術館、公司" maxlength="30">
-          </div>
-
-          <div class="cal-events-box">
-            <div class="cal-events-head">
-              <b>當天額外行程安排</b>
-              <span>會同步顯示在當天的「今日行程」</span>
-            </div>
-            <ul class="cal-event-list" id="calEventList"></ul>
-            <div class="cal-add-ev-row">
-              <input type="time" id="calNewEvTime" aria-label="行程時間">
-              <input type="text" id="calNewEvTitle" placeholder="新增當天行程，例如：14:00 客戶開會" maxlength="35">
-              <button type="button" class="btn ghost" id="calAddEvBtn">加入</button>
-            </div>
-          </div>
-
-          <div class="sf-actions" style="margin-top:16px;">
-            <button type="submit" class="btn">儲存此日預約</button>
-            <button type="button" class="btn ghost" id="calApplyNowBtn">立即套用至今日</button>
-            <button type="button" class="btn ghost del-plan-btn" id="calDeletePlanBtn" hidden>清除此日預約</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== 分頁 3：天氣與空氣品質（含每小時趨勢折線／長條圖） ===== -->
+  <!-- ===== 分頁 2：天氣與空氣品質（含每小時趨勢折線／長條圖） ===== -->
   <div class="tab-view" id="view-air" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
@@ -251,7 +157,99 @@
     </div>
   </div>
 
-  <!-- ===== 分頁 4：情境中心（新增僅需：名稱、圖示、必帶物品） ===== -->
+  <!-- ===== 分頁 3：智慧出門清單與穿搭 ===== -->
+  <div class="tab-view" id="view-checklist" role="tabpanel" hidden>
+    <div class="sec-head">
+      <div>
+        <h2>智慧出門清單與穿搭建議</h2>
+        <p>情境模板自動列出要帶的東西。逐項點選打勾確認，也可以自己新增或刪除不需要的項目。</p>
+      </div>
+    </div>
+    <div class="main-grid">
+      <div class="card panel">
+        <div class="progress-row">
+          <div class="ring" id="ring"><i id="ringPct">0%</i></div>
+          <div class="pt">
+            <b id="progressTitle">開始準備吧</b>
+            <p id="progressSub"></p>
+          </div>
+        </div>
+        <ul class="checklist" id="checklistEl"></ul>
+        <form class="add-row" id="addForm">
+          <input id="addInput" type="text" placeholder="自己加一項，例如：行動電源" aria-label="新增清單項目" maxlength="30">
+          <button class="btn ghost" type="submit">加入</button>
+        </form>
+        <button class="btn ready-btn" id="readyBtn" type="button">出門前最後確認</button>
+      </div>
+
+      <div class="stack">
+        <div class="card panel">
+          <div class="card-head"><h2>穿搭與提醒</h2><span class="tag" id="outfitTag">依情境生成</span></div>
+          <ul class="outfit-list" id="outfitEl"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 分頁 4：今日行程與智慧管家 ===== -->
+  <div class="tab-view" id="view-assistant" role="tabpanel" hidden>
+    <div class="sec-head">
+      <div>
+        <h2>今日行程與智慧管家</h2>
+        <p>今日行程支援甘特時段色塊、空檔自動計算與即時時間紅線，修改會自動存在這台裝置的瀏覽器。也可以直接叫管家幫你排，例如「幫我新增 15:00 專題討論」。</p>
+      </div>
+    </div>
+    <div class="duo">
+      <div class="card panel">
+        <div class="card-head">
+          <h2>今日行程</h2>
+          <div class="tl-head-actions">
+            <span class="tag" id="scheduleScenarioTag">上學情境</span>
+            <button type="button" class="add-schedule-btn" id="addScheduleBtn">＋ 新增行程</button>
+          </div>
+        </div>
+        <p class="storage-note">每個情境各有一份行程，時間軸會自動標出「現在時間紅線」與行程間空檔。</p>
+        <ul class="timeline" id="timelineEl"></ul>
+        <div class="schedule-empty" id="scheduleEmpty" hidden>這個情境目前沒有行程。<br>按「＋ 新增行程」排下第一筆吧。</div>
+        <form class="schedule-form" id="scheduleForm">
+          <h3 id="scheduleFormTitle">新增行程</h3>
+          <div class="sf-grid-3">
+            <div class="sf-field">
+              <label for="sfTime">開始時間</label>
+              <input type="time" id="sfTime" required>
+            </div>
+            <div class="sf-field">
+              <label for="sfEndTime">結束時間（選填）</label>
+              <input type="time" id="sfEndTime">
+            </div>
+            <div class="sf-field">
+              <label for="sfTitle">行程名稱</label>
+              <input type="text" id="sfTitle" placeholder="例如：專題討論" maxlength="40" required>
+            </div>
+          </div>
+          <div class="sf-field">
+            <label for="sfNote">備註（地點、要帶的東西…）</label>
+            <input type="text" id="sfNote" placeholder="例如：圖書館三樓，記得帶筆電" maxlength="60">
+          </div>
+          <div class="sf-actions">
+            <button class="btn" type="submit" id="sfSaveBtn">儲存行程</button>
+            <button class="btn ghost" type="button" id="sfCancelBtn">取消</button>
+          </div>
+        </form>
+      </div>
+      <div class="card panel">
+        <div class="card-head"><h2>問問智慧管家</h2><span class="tag">即時天氣空品連動</span></div>
+        <div class="chat" id="chatEl" aria-live="polite"></div>
+        <div class="chips" id="chipRow"></div>
+        <form class="add-row" id="chatForm" style="margin-top:0">
+          <input id="chatInput" type="text" placeholder="例如：我等一下要去面試" aria-label="向智慧管家提問" maxlength="60">
+          <button class="btn" type="submit">送出</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 分頁 5：情境中心 ===== -->
   <div class="tab-view" id="view-scenarios" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
@@ -296,40 +294,6 @@
     </form>
 
     <div class="scenarios" id="scenarioGrid" role="group" aria-label="選擇出門情境"></div>
-  </div>
-
-  <!-- ===== 分頁 5：智慧出門清單與穿搭（刪除按鈕整合在項目最右邊） ===== -->
-  <div class="tab-view" id="view-checklist" role="tabpanel" hidden>
-    <div class="sec-head">
-      <div>
-        <h2>智慧出門清單與穿搭建議</h2>
-        <p>情境模板自動列出要帶的東西。逐項點選打勾確認，也可以自己新增或刪除不需要的項目。</p>
-      </div>
-    </div>
-    <div class="main-grid">
-      <div class="card panel">
-        <div class="progress-row">
-          <div class="ring" id="ring"><i id="ringPct">0%</i></div>
-          <div class="pt">
-            <b id="progressTitle">開始準備吧</b>
-            <p id="progressSub"></p>
-          </div>
-        </div>
-        <ul class="checklist" id="checklistEl"></ul>
-        <form class="add-row" id="addForm">
-          <input id="addInput" type="text" placeholder="自己加一項，例如：行動電源" aria-label="新增清單項目" maxlength="30">
-          <button class="btn ghost" type="submit">加入</button>
-        </form>
-        <button class="btn ready-btn" id="readyBtn" type="button">出門前最後確認</button>
-      </div>
-
-      <div class="stack">
-        <div class="card panel">
-          <div class="card-head"><h2>穿搭與提醒</h2><span class="tag" id="outfitTag">依情境生成</span></div>
-          <ul class="outfit-list" id="outfitEl"></ul>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- ===== 分頁 6：出發時間規劃與互動地圖 ===== -->
@@ -449,59 +413,86 @@
     </div>
   </div>
 
-  <!-- ===== 分頁 7：今日行程與智慧管家 ===== -->
-  <div class="tab-view" id="view-assistant" role="tabpanel" hidden>
+  <!-- ===== 分頁 7：行事曆提前預約（含出發地 GPS 定位、目的地輸入與自動路線連動） ===== -->
+  <div class="tab-view" id="view-calendar" role="tabpanel" hidden>
     <div class="sec-head">
       <div>
-        <h2>今日行程與智慧管家</h2>
-        <p>今日行程支援甘特時段色塊、空檔自動計算與即時時間紅線，修改會自動存在這台裝置的瀏覽器。也可以直接叫管家幫你排，例如「幫我新增 15:00 專題討論」。</p>
+        <h2>行事曆提前預約</h2>
+        <p>點選行事曆上的未來日期，提前設定好當天的出門情境、出發地（可用 GPS 定位）、目的地與行程；到了那一天打開網頁就會自動套用並規劃路線。</p>
       </div>
+      <button type="button" class="btn ghost" id="calJumpTodayBtn">回到今天</button>
     </div>
-    <div class="duo">
+
+    <div class="cal-split">
+      <!-- 左側：互動月曆 -->
+      <div class="card panel">
+        <div class="cal-nav-head">
+          <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" aria-label="上個月">◀ 上個月</button>
+          <b id="calMonthTitle">2026 年 12 月</b>
+          <button type="button" class="cal-nav-btn" id="calNextMonthBtn" aria-label="下個月">下個月 ▶</button>
+        </div>
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        </div>
+        <div class="cal-grid" id="calDaysGrid" role="grid" aria-label="選擇預約日期"></div>
+        <div class="cal-legend">
+          <span><i class="cal-dot-today"></i> 今天</span>
+          <span><i class="cal-dot-plan"></i> 已提前預約情境／地點</span>
+        </div>
+      </div>
+
+      <!-- 右側：該日期的預約設定卡片 -->
       <div class="card panel">
         <div class="card-head">
-          <h2>今日行程</h2>
-          <div class="tl-head-actions">
-            <span class="tag" id="scheduleScenarioTag">上學情境</span>
-            <button type="button" class="add-schedule-btn" id="addScheduleBtn">＋ 新增行程</button>
-          </div>
+          <h2 id="calSelectedDateTitle">2026-12-17 預約設定</h2>
+          <span class="tag" id="calDateBadge">今天</span>
         </div>
-        <p class="storage-note">每個情境各有一份行程，時間軸會自動標出「現在時間紅線」與行程間空檔。</p>
-        <ul class="timeline" id="timelineEl"></ul>
-        <div class="schedule-empty" id="scheduleEmpty" hidden>這個情境目前沒有行程。<br>按「＋ 新增行程」排下第一筆吧。</div>
-        <form class="schedule-form" id="scheduleForm">
-          <h3 id="scheduleFormTitle">新增行程</h3>
-          <div class="sf-grid-3">
+
+        <form id="calPlanForm">
+          <div class="sf-grid-2">
             <div class="sf-field">
-              <label for="sfTime">開始時間</label>
-              <input type="time" id="sfTime" required>
+              <label for="calScenarioSelect">當天套用情境</label>
+              <select id="calScenarioSelect"></select>
             </div>
             <div class="sf-field">
-              <label for="sfEndTime">結束時間（選填）</label>
-              <input type="time" id="sfEndTime">
-            </div>
-            <div class="sf-field">
-              <label for="sfTitle">行程名稱</label>
-              <input type="text" id="sfTitle" placeholder="例如：專題討論" maxlength="40" required>
+              <label for="calArriveInput">預設抵達時間（選填）</label>
+              <input type="time" id="calArriveInput">
             </div>
           </div>
-          <div class="sf-field">
-            <label for="sfNote">備註（地點、要帶的東西…）</label>
-            <input type="text" id="sfNote" placeholder="例如：圖書館三樓，記得帶筆電" maxlength="60">
+
+          <div class="sf-field autocomplete-wrap">
+            <label for="calOriginInput">預設出發地（支援 GPS 直接定位）</label>
+            <div class="route-input-row">
+              <input type="text" id="calOriginInput" placeholder="輸入出發地或按右側目前位置" autocomplete="off" maxlength="50">
+              <button type="button" class="btn ghost route-gps-btn" id="calOriginGpsBtn" title="使用目前 GPS 位置">目前位置</button>
+            </div>
+            <ul class="ac-list" id="calOriginAcList" hidden></ul>
           </div>
-          <div class="sf-actions">
-            <button class="btn" type="submit" id="sfSaveBtn">儲存行程</button>
-            <button class="btn ghost" type="button" id="sfCancelBtn">取消</button>
+
+          <div class="sf-field autocomplete-wrap">
+            <label for="calDestInput">預設目的地（支援關鍵字搜尋或直接輸入）</label>
+            <input type="text" id="calDestInput" placeholder="例如：高鐵嘉義站、美術館、公司" autocomplete="off" maxlength="50">
+            <ul class="ac-list" id="calDestAcList" hidden></ul>
           </div>
-        </form>
-      </div>
-      <div class="card panel">
-        <div class="card-head"><h2>問問智慧管家</h2><span class="tag">即時天氣空品連動</span></div>
-        <div class="chat" id="chatEl" aria-live="polite"></div>
-        <div class="chips" id="chipRow"></div>
-        <form class="add-row" id="chatForm" style="margin-top:0">
-          <input id="chatInput" type="text" placeholder="例如：我等一下要去面試" aria-label="向智慧管家提問" maxlength="60">
-          <button class="btn" type="submit">送出</button>
+
+          <div class="cal-events-box">
+            <div class="cal-events-head">
+              <b>當天額外行程安排</b>
+              <span>會同步顯示在當天的「今日行程」</span>
+            </div>
+            <ul class="cal-event-list" id="calEventList"></ul>
+            <div class="cal-add-ev-row">
+              <input type="time" id="calNewEvTime" aria-label="行程時間">
+              <input type="text" id="calNewEvTitle" placeholder="新增當天行程，例如：14:00 客戶開會" maxlength="35">
+              <button type="button" class="btn ghost" id="calAddEvBtn">加入</button>
+            </div>
+          </div>
+
+          <div class="sf-actions" style="margin-top:16px;">
+            <button type="submit" class="btn">儲存此日預約</button>
+            <button type="button" class="btn ghost" id="calApplyNowBtn">立即套用至今日</button>
+            <button type="button" class="btn ghost del-plan-btn" id="calDeletePlanBtn" hidden>清除此日預約</button>
+          </div>
         </form>
       </div>
     </div>
@@ -516,6 +507,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="script.js?v=12"></script>
+<script src="script.js?v=13"></script>
 </body>
 </html>

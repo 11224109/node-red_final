@@ -254,7 +254,7 @@ var DEFAULT_SAVED_PLACES = [
   { id:'p-taichung',   name:'🚉 台中車站', label:'台中車站', lat:24.1368, lon:120.6850 }
 ];
 
-var STORAGE_KEY = 'goout-assistant.schedule.v4';
+var STORAGE_KEY = 'goout-assistant.schedule.v5';
 
 function seedSchedule(scn){
   return (scn.timeline || []).map(function(t, idx){
@@ -275,8 +275,8 @@ function seedAllSchedules(scnList){
 function loadStored(){
   try {
     var raw = window.localStorage.getItem(STORAGE_KEY) ||
-              window.localStorage.getItem('goout-assistant.schedule.v3') ||
-              window.localStorage.getItem('goout-assistant.schedule.v2');
+              window.localStorage.getItem('goout-assistant.schedule.v4') ||
+              window.localStorage.getItem('goout-assistant.schedule.v3');
     if (!raw) return null;
     var data = JSON.parse(raw);
     if (!data || typeof data !== 'object') return null;
@@ -335,6 +335,8 @@ var state = {
   calMonth: nowObj.getMonth(),
   calSelectedDate: getTodayDateStr(),
   calDraftEvents: [],
+  calDraftOriginCoords: null,
+  calDraftDestCoords: null,
   savedPlaces: (stored && stored.savedPlaces) ? stored.savedPlaces : DEFAULT_SAVED_PLACES.slice(),
   editingId: null,
   locationId: (stored && lookupCity(stored.locationId)) ? stored.locationId : 'taipei',
@@ -422,9 +424,9 @@ function toast(msg){
   toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
 
-/* ---------- 分頁式畫面切換（主畫面為今日總覽） ---------- */
+/* ---------- 分頁式畫面切換（依指定順序排列） ---------- */
 function switchTab(tabName){
-  var validTabs = ['today','calendar','air','scenarios','checklist','planner','assistant'];
+  var validTabs = ['today','air','checklist','assistant','scenarios','planner','calendar'];
   if (validTabs.indexOf(tabName) < 0) tabName = 'today';
   state.activeTab = tabName;
 
@@ -462,17 +464,30 @@ document.addEventListener('click', function(e){
   }
 });
 
-/* ---------- 行事曆提前預約功能（到當天自動套用） ---------- */
+/* ---------- 行事曆提前預約功能（支援出發地 GPS 定位、目的地與自動路線計算） ---------- */
 function applyCalendarPlanForDate(dateStr, isAutoOnLoad){
   var plan = state.calendarPlans[dateStr];
   if (!plan) return false;
   var scn = findScenarioById(plan.scenarioId) || DEFAULT_SCENARIOS[0];
   selectScenario(scn, false);
 
+  if (plan.origin && plan.origin.trim()){
+    if (plan.originCoords){
+      setOriginPoint(plan.originCoords.lat, plan.originCoords.lon, plan.origin.trim());
+    } else if ($('originInput')){
+      $('originInput').value = plan.origin.trim();
+    }
+  }
+
   if (plan.dest && plan.dest.trim()){
     setText('statDest', plan.dest.trim());
-    if ($('destInput')) $('destInput').value = plan.dest.trim();
+    if (plan.destCoords){
+      setDestPoint(plan.destCoords.lat, plan.destCoords.lon, plan.dest.trim());
+    } else if ($('destInput')){
+      $('destInput').value = plan.dest.trim();
+    }
   }
+
   if (plan.arrive && /^\d{1,2}:\d{2}$/.test(plan.arrive)){
     setText('statArrive', plan.arrive);
     if ($('arriveInput')) $('arriveInput').value = plan.arrive;
@@ -496,7 +511,15 @@ function applyCalendarPlanForDate(dateStr, isAutoOnLoad){
     renderTimeline();
   }
 
-  updateCalc();
+  // 若行事曆有預約起終點，自動規劃路線並更新出發時間
+  if (plan.originCoords && plan.destCoords){
+    computeRouteFromCoords(plan.originCoords, plan.destCoords);
+  } else if (plan.origin && plan.origin.trim() && plan.dest && plan.dest.trim()){
+    searchAndCalculateRoute();
+  } else {
+    updateCalc();
+  }
+
   if (isAutoOnLoad){
     state.appliedCalDate = dateStr;
   }
@@ -596,17 +619,56 @@ function loadCalendarDateForm(dateStr){
   if (plan){
     $('calScenarioSelect').value = findScenarioById(plan.scenarioId) ? plan.scenarioId : state.scn.id;
     $('calArriveInput').value = plan.arrive || '';
+    if ($('calOriginInput')) $('calOriginInput').value = plan.origin || '';
     $('calDestInput').value = plan.dest || '';
+    state.calDraftOriginCoords = plan.originCoords || null;
+    state.calDraftDestCoords = plan.destCoords || null;
     state.calDraftEvents = Array.isArray(plan.events) ? plan.events.map(function(e){ return { time:e.time, title:e.title }; }) : [];
     if ($('calDeletePlanBtn')) $('calDeletePlanBtn').hidden = false;
   } else {
     $('calScenarioSelect').value = state.scn.id;
     $('calArriveInput').value = '';
+    if ($('calOriginInput')) $('calOriginInput').value = '';
     $('calDestInput').value = '';
+    state.calDraftOriginCoords = null;
+    state.calDraftDestCoords = null;
     state.calDraftEvents = [];
     if ($('calDeletePlanBtn')) $('calDeletePlanBtn').hidden = true;
   }
   renderCalDraftEvents();
+}
+
+// 行事曆「出發地」直接使用 GPS 定位
+if ($('calOriginGpsBtn')){
+  $('calOriginGpsBtn').addEventListener('click', function(){
+    if (!navigator.geolocation){
+      toast('瀏覽器不支援定位，請直接輸入出發地。');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '定位中…';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      btn.disabled = false;
+      btn.textContent = '目前位置';
+      var lat = +pos.coords.latitude.toFixed(5);
+      var lon = +pos.coords.longitude.toFixed(5);
+      var label = '目前 GPS 位置 (' + lat + ', ' + lon + ')';
+      state.calDraftOriginCoords = { lat:lat, lon:lon, label:label };
+      if ($('calOriginInput')) $('calOriginInput').value = label;
+      reverseGeocodeLabel(lat, lon, function(name){
+        if (name && $('calOriginInput')){
+          $('calOriginInput').value = name;
+          if (state.calDraftOriginCoords) state.calDraftOriginCoords.label = name;
+        }
+      });
+      toast('已用 GPS 定位設定此日預約的出發地！');
+    }, function(){
+      btn.disabled = false;
+      btn.textContent = '目前位置';
+      toast('無法取得目前位置，請確認瀏覽器定位權限或直接輸入地點。');
+    }, { timeout:8000 });
+  });
 }
 
 if ($('calPrevMonthBtn')){
@@ -653,12 +715,19 @@ if ($('calPlanForm')){
     var dateStr = state.calSelectedDate;
     var scnId = $('calScenarioSelect').value;
     var arrive = $('calArriveInput').value;
+    var origin = $('calOriginInput') ? $('calOriginInput').value.trim() : '';
     var dest = $('calDestInput').value.trim();
+
+    var originCoords = (state.calDraftOriginCoords && state.calDraftOriginCoords.label === origin) ? state.calDraftOriginCoords : null;
+    var destCoords = (state.calDraftDestCoords && state.calDraftDestCoords.label === dest) ? state.calDraftDestCoords : null;
 
     state.calendarPlans[dateStr] = {
       scenarioId: scnId,
       arrive: arrive,
+      origin: origin,
+      originCoords: originCoords,
       dest: dest,
+      destCoords: destCoords,
       events: state.calDraftEvents.slice()
     };
 
@@ -678,12 +747,20 @@ if ($('calApplyNowBtn')){
   $('calApplyNowBtn').addEventListener('click', function(){
     var scnId = $('calScenarioSelect').value;
     var arrive = $('calArriveInput').value;
+    var origin = $('calOriginInput') ? $('calOriginInput').value.trim() : '';
     var dest = $('calDestInput').value.trim();
     var tempKey = state.calSelectedDate;
+
+    var originCoords = (state.calDraftOriginCoords && state.calDraftOriginCoords.label === origin) ? state.calDraftOriginCoords : null;
+    var destCoords = (state.calDraftDestCoords && state.calDraftDestCoords.label === dest) ? state.calDraftDestCoords : null;
+
     state.calendarPlans[tempKey] = {
       scenarioId: scnId,
       arrive: arrive,
+      origin: origin,
+      originCoords: originCoords,
       dest: dest,
+      destCoords: destCoords,
       events: state.calDraftEvents.slice()
     };
     applyCalendarPlanForDate(tempKey, false);
@@ -930,6 +1007,16 @@ function setupAutocomplete(inputId, listId, modeType){
             if (modeType === 'map'){
               input.value = shortLabel;
               flyToPlaceOnMap(lat, lon, shortLabel, subAddr);
+              return;
+            }
+            if (modeType === 'cal-origin'){
+              input.value = shortLabel;
+              state.calDraftOriginCoords = { lat:lat, lon:lon, label:shortLabel };
+              return;
+            }
+            if (modeType === 'cal-dest'){
+              input.value = shortLabel;
+              state.calDraftDestCoords = { lat:lat, lon:lon, label:shortLabel };
               return;
             }
             if (modeType === 'origin'){
@@ -1521,7 +1608,7 @@ function selectScenario(scn, announce){
   if (announce) toast('已切換到「'+scn.label+'」情境。');
 }
 
-/* ---------- 出門清單（刪除按鈕放在物品最右邊，像今日行程一樣） ---------- */
+/* ---------- 出門清單（刪除按鈕放在物品最右邊） ---------- */
 function renderChecklist(){
   var el = $('checklistEl');
   if (!el) return;
@@ -2539,6 +2626,8 @@ setInterval(function(){
 }, 1000);
 
 /* ---------- init（自動檢查今日是否有行事曆預約） ---------- */
+initRouteMap();
+
 var todayStrInit = getTodayDateStr();
 var autoAppliedToday = false;
 if (state.calendarPlans[todayStrInit] && state.appliedCalDate !== todayStrInit){
@@ -2553,13 +2642,14 @@ loadCalendarDateForm(state.calSelectedDate);
 setupAutocomplete('mapQuickSearchInput', 'mapQuickAcList', 'map');
 setupAutocomplete('originInput', 'originAcList', 'origin');
 setupAutocomplete('destInput', 'destAcList', 'dest');
-initRouteMap();
+setupAutocomplete('calOriginInput', 'calOriginAcList', 'cal-origin');
+setupAutocomplete('calDestInput', 'calDestAcList', 'cal-dest');
 fetchOfficialApis();
 switchTab('today');
 
 if (autoAppliedToday){
   toast('已自動套用今日（' + todayStrInit + '）的行事曆預約設定！');
-  addMsg('早安！我已自動幫你套用今天（' + todayStrInit + '）在行事曆預約的「' + state.scn.label + '」情境與行程，你可以直接微調或確認清單！', 'bot');
+  addMsg('早安！我已自動幫你套用今天（' + todayStrInit + '）在行事曆預約的「' + state.scn.label + '」情境、地點與行程！', 'bot');
 } else {
-  addMsg('早安！我是你的出門管家。你可以點選「行事曆預約」提前排好未來日期的情境與行程，到了當天會自動套用！', 'bot');
+  addMsg('早安！我是你的出門管家。你可以點選上方分頁查看天氣與空品、編輯出門清單，或到「行事曆預約」提前排好未來日期的行程與起終點！', 'bot');
 }

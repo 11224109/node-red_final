@@ -97,20 +97,6 @@
   .stat .v small{font-size:13px;font-weight:700;color:var(--muted)}
   .stat.hot .v{color:var(--coral)}
 
-  .quick-nav-grid{
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
-    margin-top:22px;position:relative;z-index:1;
-  }
-  @media(max-width:600px){.quick-nav-grid{grid-template-columns:minmax(0,1fr)}}
-  .qnav-card{
-    text-align:left;background:var(--card);border:1.5px solid var(--line);
-    border-radius:15px;padding:12px 15px;display:flex;flex-direction:column;gap:3px;
-    transition:.15s;
-  }
-  .qnav-card:hover{border-color:var(--teal);background:var(--teal-soft);transform:translateY(-1px)}
-  .qnav-card b{font-size:14.5px;color:var(--ink)}
-  .qnav-card span{font-size:12.5px;color:var(--muted)}
-
   .side-stack{display:grid;gap:18px}
   .weather{padding:22px 24px}
   .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
@@ -135,7 +121,7 @@
   .wx-status{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.6;min-height:1.6em}
 
   /* ---------- 行事曆提前預約 ---------- */
-  .cal-split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+  .cal-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.05fr);gap:18px;align-items:start}
   @media(max-width:900px){.cal-split{grid-template-columns:minmax(0,1fr)}}
   .cal-nav-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
   .cal-nav-head b{font-size:18px;font-weight:900}
@@ -286,7 +272,6 @@
   .sec-head h2{font-family:"Noto Serif TC",serif;font-size:26px;margin:0}
   .sec-head p{margin:6px 0 0;color:var(--muted);line-height:1.65;max-width:48em}
 
-  /* 精簡版新增自訂情境表單 */
   .new-scn-form{margin-bottom:18px;border:2px solid var(--teal)}
   .new-scn-form[hidden]{display:none}
   .nsf-simple-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
